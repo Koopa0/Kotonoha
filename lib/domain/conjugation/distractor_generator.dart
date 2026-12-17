@@ -53,6 +53,52 @@ abstract final class DistractorGenerator {
     );
   }
 
+  /// Deterministically reconstructs a generated `sprint-*`, `daily-conj-*`, or
+  /// `conj-*` drill from its ID and [lexiconById] so recorded mistakes remain
+  /// reviewable across sessions.
+  static ConjugationDrill? tryReconstructById(
+    String id,
+    Map<String, LexiconEntry> lexiconById,
+  ) {
+    String rest;
+    if (id.startsWith('sprint-')) {
+      rest = id.substring('sprint-'.length);
+      final trailingIndex = RegExp(r'-\d+$');
+      if (trailingIndex.hasMatch(rest)) {
+        rest = rest.replaceFirst(trailingIndex, '');
+      }
+    } else if (id.startsWith('daily-conj-')) {
+      rest = id.substring('daily-conj-'.length);
+    } else if (id.startsWith('conj-')) {
+      rest = id.substring('conj-'.length);
+    } else {
+      return null;
+    }
+
+    final split = rest.lastIndexOf('-');
+    if (split <= 0 || split >= rest.length - 1) return null;
+    final entryId = rest.substring(0, split);
+    final formName = rest.substring(split + 1);
+    final entry = lexiconById[entryId];
+    if (entry == null) return null;
+
+    ConjugationForm? form;
+    for (final candidate in ConjugationForm.values) {
+      if (candidate.name == formName) {
+        form = candidate;
+        break;
+      }
+    }
+    if (form == null || !form.supportedBy(entry.wordClass)) return null;
+
+    return buildDrill(
+      entry: entry,
+      form: form,
+      random: Random(id.hashCode),
+      idOverride: id,
+    );
+  }
+
   static List<ConjugationOption> _generateDistractors(
     LexiconEntry entry,
     ConjugationForm form,

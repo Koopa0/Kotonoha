@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:kotonoha/data/services/asset_curriculum_loader.dart';
+import 'package:kotonoha/domain/conjugation/distractor_generator.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
@@ -30,6 +31,7 @@ class LocalCurriculumRepository implements CurriculumRepository {
         for (final u in bundle.units)
           for (final d in u.drills) d.id: d,
       },
+      _lexiconById = {for (final e in bundle.lexicon) e.id: e},
       _grammarById = {
         for (final u in bundle.units)
           for (final g in u.grammarPoints) g.id: g,
@@ -52,6 +54,7 @@ class LocalCurriculumRepository implements CurriculumRepository {
   final Map<String, Book> _booksById;
   final Map<String, LessonUnit> _unitsById;
   final Map<String, DrillItem> _drillsById;
+  final Map<String, LexiconEntry> _lexiconById;
   final Map<String, GrammarPoint> _grammarById;
 
   @override
@@ -65,7 +68,9 @@ class LocalCurriculumRepository implements CurriculumRepository {
       units.where((u) => u.bookId == bookId).toList(growable: false);
 
   @override
-  DrillItem? drillById(String id) => _drillsById[id];
+  DrillItem? drillById(String id) =>
+      _drillsById[id] ??
+      DistractorGenerator.tryReconstructById(id, _lexiconById);
 
   @override
   GrammarPoint? grammarPointById(String id) => _grammarById[id];

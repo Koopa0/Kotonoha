@@ -2,10 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kotonoha/data/repositories/curriculum_repository.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
+import 'package:kotonoha/data/services/asset_curriculum_loader.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
+import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
+import 'package:kotonoha/domain/models/drill_item.dart';
 
 import '../services/fake_preferences_service.dart';
 
@@ -59,5 +63,31 @@ void main() {
     final reloaded = await LocalSettingsRepository.load(prefs);
     expect(reloaded.settings.theme, AppThemePreference.dark);
     expect(reloaded.settings.speechSpeed, SpeechSpeed.slow);
+  });
+
+  test('LocalCurriculumRepository reconstructs generated sprint and daily conjugation drills by ID', () {
+    const entry = LexiconEntry(
+      id: 'v-iku',
+      written: '行く',
+      reading: 'いく',
+      meaningZh: '去',
+      wordClass: WordClass.godan,
+      unitId: 'j1-l05',
+      unitOrder: 5,
+      isIrregularIku: true,
+    );
+    final repo = LocalCurriculumRepository(
+      const CurriculumBundle(books: [], units: [], lexicon: [entry]),
+    );
+
+    final sprint = repo.drillById('sprint-v-iku-te-3');
+    expect(sprint, isA<ConjugationDrill>());
+    expect((sprint! as ConjugationDrill).targetForm, ConjugationForm.te);
+    expect(sprint.id, 'sprint-v-iku-te-3');
+
+    final daily = repo.drillById('daily-conj-v-iku-masu');
+    expect(daily, isA<ConjugationDrill>());
+    expect((daily! as ConjugationDrill).targetForm, ConjugationForm.masu);
+    expect(repo.drillById('sprint-unknown-te-0'), isNull);
   });
 }

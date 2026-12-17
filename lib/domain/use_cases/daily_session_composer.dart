@@ -60,12 +60,16 @@ abstract final class DailySessionComposer {
       }
     }
 
+    final lexiconById = {for (final e in lexicon) e.id: e};
+
     // 1. Unresolved mistakes inside active scope (up to 3 items).
     final activeMistakes = progress.unresolvedMistakes
         .where((m) => activeIds.contains(m.unitId))
         .toList(growable: false);
     for (final m in activeMistakes.take(3)) {
-      final item = itemById[m.itemId];
+      final item =
+          itemById[m.itemId] ??
+          DistractorGenerator.tryReconstructById(m.itemId, lexiconById);
       if (item != null) tryAdd(item);
     }
 

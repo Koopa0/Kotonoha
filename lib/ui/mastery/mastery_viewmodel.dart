@@ -140,8 +140,14 @@ class MasteryViewModel extends ChangeNotifier {
         message: '備份檔格式不符或校驗碼無效，已保留目前進度',
       );
     }
-    await _progressRepo.saveProgress(payload.progress);
-    await _settingsRepo.update(payload.settings);
+    final progressSaved = await _progressRepo.saveProgress(payload.progress);
+    final settingsSaved = await _settingsRepo.update(payload.settings);
+    if (!progressSaved || !settingsSaved) {
+      return const BackupFeedback(
+        kind: BackupFeedbackKind.failed,
+        message: '備份內容已載入，但寫入本機儲存未完全成功，請點重試或再匯入一次',
+      );
+    }
     return const BackupFeedback(
       kind: BackupFeedbackKind.success,
       message: '已成功還原進度與偏好設定',
