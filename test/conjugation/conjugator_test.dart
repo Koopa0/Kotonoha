@@ -245,14 +245,50 @@ void main() {
       expect(FuriganaParser.isValidMarkup('空[]'), isFalse);
     });
 
+    test('normalizes katakana, spaces, romaji, and punctuation for keyboard answers', () {
+      expect(KanaNormalizer.matchesAny(' イッテ。 ', ['行って', 'いって']), isTrue);
+      expect(KanaNormalizer.matchesAny('買わなかった', ['買わなかった', 'かわなかった']), isTrue);
+      expect(KanaNormalizer.romajiToHiragana('itte'), 'いって');
+      expect(KanaNormalizer.romajiToHiragana('kawanai'), 'かわない');
+      expect(KanaNormalizer.romajiToHiragana('konakatta'), 'こなかった');
+      expect(KanaNormalizer.romajiToHiragana('tabesaserareru'), 'たべさせられる');
+      expect(KanaNormalizer.matchesAny('itte', ['行って', 'いって']), isTrue);
+    });
+
     test(
-      'normalizes katakana, spaces, and punctuation for keyboard answers',
+      'buildReverseIndex deconjugates standard forms and derived polite chains',
       () {
-        expect(KanaNormalizer.matchesAny(' イッテ。 ', ['行って', 'いって']), isTrue);
-        expect(
-          KanaNormalizer.matchesAny('買わなかった', ['買わなかった', 'かわなかった']),
-          isTrue,
-        );
+        const entries = [
+          LexiconEntry(
+            id: 'v-taberu',
+            written: '食べる',
+            reading: 'たべる',
+            meaningZh: '吃',
+            wordClass: WordClass.ichidan,
+            unitId: 'j2-l06',
+            unitOrder: 6,
+          ),
+          LexiconEntry(
+            id: 'v-matsu',
+            written: '待つ',
+            reading: 'まつ',
+            meaningZh: '等',
+            wordClass: WordClass.godan,
+            unitId: 'j3-l14',
+            unitOrder: 14,
+          ),
+        ];
+        final index = Conjugator.buildReverseIndex(entries);
+
+        final tabenakatta = index[KanaNormalizer.normalize('食べなかった')];
+        expect(tabenakatta, isNotNull);
+        expect(tabenakatta!.first.entry.id, 'v-taberu');
+        expect(tabenakatta.first.form, ConjugationForm.nakatta);
+
+        final matasaremashita = index[KanaNormalizer.normalize('待たされました')];
+        expect(matasaremashita, isNotNull);
+        expect(matasaremashita!.first.entry.id, 'v-matsu');
+        expect(matasaremashita.first.form, ConjugationForm.causativePassive);
       },
     );
   });

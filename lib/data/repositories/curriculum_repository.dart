@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 import 'package:kotonoha/data/services/asset_curriculum_loader.dart';
+import 'package:kotonoha/domain/conjugation/conjugator.dart';
 import 'package:kotonoha/domain/conjugation/distractor_generator.dart';
+import 'package:kotonoha/domain/conjugation/kana_normalizer.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
@@ -18,6 +20,10 @@ abstract class CurriculumRepository {
   List<LessonUnit> unitsForBook(String bookId);
   DrillItem? drillById(String id);
   GrammarPoint? grammarPointById(String id);
+
+  /// Reverse-deconjugates an inflected Japanese or Romaji query back to its
+  /// matching lexicon entries and forms (e.g. `食べなかった`, `待たされました`).
+  List<ReverseConjugationMatch> reverseLookup(String query);
 }
 
 class LocalCurriculumRepository implements CurriculumRepository {
@@ -56,6 +62,7 @@ class LocalCurriculumRepository implements CurriculumRepository {
   final Map<String, DrillItem> _drillsById;
   final Map<String, LexiconEntry> _lexiconById;
   final Map<String, GrammarPoint> _grammarById;
+  Map<String, List<ReverseConjugationMatch>>? _reverseIndex;
 
   @override
   Book? bookById(String id) => _booksById[id];
@@ -74,4 +81,12 @@ class LocalCurriculumRepository implements CurriculumRepository {
 
   @override
   GrammarPoint? grammarPointById(String id) => _grammarById[id];
+
+  @override
+  List<ReverseConjugationMatch> reverseLookup(String query) {
+    final normalized = KanaNormalizer.normalize(query);
+    if (normalized.isEmpty) return const [];
+    final index = _reverseIndex ??= Conjugator.buildReverseIndex(lexicon);
+    return index[normalized] ?? const [];
+  }
 }

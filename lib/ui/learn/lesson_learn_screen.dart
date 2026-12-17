@@ -51,14 +51,35 @@ class LessonLearnScreen extends StatefulWidget {
 }
 
 class _LessonLearnScreenState extends State<LessonLearnScreen> {
+  static const Map<String, List<String>> _priorityLabEntriesByUnit = {
+    // Showcase all 4 sound changes + the super-exception 行く -> 行って + Ichidan/Kuru.
+    'j3-l14': [
+      'v-iku',
+      'v-kaku',
+      'v-isogu',
+      'v-nomu',
+      'v-matsu',
+      'v-taberu',
+      'v-kuru',
+    ],
+    // Showcase every high-frequency ない exception: 買う->買わない, ある->ない, 来る->こない, する->しない.
+    'j3-l17': ['v-kau', 'v-aru', 'v-kuru', 'v-suru', 'v-kaku', 'v-taberu'],
+    'j3-l19': ['v-iku', 'v-nomu', 'v-oyogu', 'v-kaku', 'v-taberu', 'v-kuru'],
+    'j3-l20': ['v-taberu', 'v-kau', 'v-iku', 'v-aru', 'v-kuru', 'v-suru'],
+    'j4-n4-01': ['v-iku', 'v-kaku', 'v-taberu', 'v-miru', 'v-kuru', 'v-suru'],
+    'j4-n4-02': ['v-matsu', 'v-kaku', 'v-nomu', 'v-taberu', 'v-kuru', 'v-suru'],
+  };
+
   late final PageController _pageController;
   late final SpeechService _speech;
+  late final StudyProgressRepository _progressRepo;
   int _pageIndex = 0;
   bool _isSpeaking = false;
 
   @override
   void initState() {
     super.initState();
+    _progressRepo = context.read<StudyProgressRepository>();
     var startPage = 0;
     if (widget.initialGrammarPointId != null) {
       final gpIdx = widget.unit.grammarPoints.indexWhere(
@@ -67,10 +88,34 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
       if (gpIdx >= 0) {
         startPage = 1 + gpIdx;
       }
+    } else {
+      startPage =
+          _progressRepo.progress.learnCardPositions[widget.unit.id] ?? 0;
     }
+    final maxPage =
+        _estimatedPageCount(context.read<CurriculumRepository>()) - 1;
+    startPage = startPage.clamp(0, maxPage < 0 ? 0 : maxPage);
     _pageIndex = startPage;
     _pageController = PageController(initialPage: startPage);
     _speech = context.read<SpeechService>();
+  }
+
+  int _estimatedPageCount(CurriculumRepository curriculum) {
+    final hasLab = _buildLabData(curriculum) != null;
+    return 1 + widget.unit.grammarPoints.length + (hasLab ? 1 : 0) + 3;
+  }
+
+  void _recordPage(int pageIndex, int totalPages) {
+    final isLast = pageIndex >= totalPages - 1;
+    unawaited(
+      _progressRepo.recordLearnProgress(
+        unitId: widget.unit.id,
+        // Reset saved bookmark to 0 once the learner completes the final card.
+        pageIndex: isLast ? 0 : pageIndex,
+        now: DateTime.now(),
+        markActivity: pageIndex >= 1,
+      ),
+    );
   }
 
   @override
@@ -123,11 +168,13 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
   }
 
   void _launchWarmup({required int count}) {
+    final quiet = context.read<SettingsRepository>().settings.quietMode;
     final plan = DailySessionComposer.composeUnitWarmup(
       unit: widget.unit,
       progress: context.read<StudyProgressRepository>().progress,
       now: DateTime.now(),
       count: count,
+      excludeListening: quiet,
     );
     unawaited(Navigator.of(context).pushReplacement(DrillScreen.route(plan)));
   }
@@ -203,16 +250,30 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
     }
     if (forms.isEmpty) return null;
 
-    final entries = curriculum.lexicon
-        .where(
-          (e) =>
-              e.unitId == unit.id &&
-              forms.any((f) => f.supportedBy(e.wordClass)),
-        )
-        .take(6)
-        .toList();
+    final entries = <LexiconEntry>[];
+    final seen = <String>{};
+    final byId = {for (final e in curriculum.lexicon) e.id: e};
+
+    // Prioritize curated showcase & exception verbs for key conjugation units.
+    final priorityIds = _priorityLabEntriesByUnit[unit.id] ?? const [];
+    for (final id in priorityIds) {
+      final e = byId[id];
+      if (e != null &&
+          forms.any((f) => f.supportedBy(e.wordClass)) &&
+          seen.add(e.id)) {
+        entries.add(e);
+      }
+    }
+
+    for (final e in curriculum.lexicon) {
+      if (entries.length >= 6) break;
+      if (e.unitId == unit.id &&
+          forms.any((f) => f.supportedBy(e.wordClass)) &&
+          seen.add(e.id)) {
+        entries.add(e);
+      }
+    }
     if (entries.length < 4) {
-      final seen = {for (final e in entries) e.id};
       for (final e in curriculum.lexicon) {
         if (e.unitOrder <= unit.order &&
             forms.any((f) => f.supportedBy(e.wordClass)) &&
@@ -398,7 +459,10 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                   child: PageView.builder(
                     controller: _pageController,
                     itemCount: pages.length,
-                    onPageChanged: (i) => setState(() => _pageIndex = i),
+                    onPageChanged: (i) {
+                      setState(() => _pageIndex = i);
+                      _recordPage(i, pages.length);
+                    },
                     itemBuilder: (_, i) => SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
                       child: pages[i],
@@ -598,10 +662,19 @@ class _GrammarPointCard extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 14),
+            // Example-first layout: hear & see one live Japanese sentence before formulas.
+            if (point.examples.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              _ExampleTile(
+                example: point.examples.first,
+                isPrimary: true,
+                onSpeak: onSpeak,
+              ),
+            ],
+            const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(14),
@@ -610,90 +683,15 @@ class _GrammarPointCard extends StatelessWidget {
               child: Text(
                 point.formula,
                 style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
+                  fontSize: 13.5,
+                  height: 1.45,
                   fontWeight: FontWeight.w600,
                   color: scheme.onSurface,
                 ),
               ),
             ),
-            if (point.nuanceZh.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text(
-                point.nuanceZh,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.65,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ],
-            if (point.examples.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              for (final ex in point.examples)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Material(
-                    color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      onTap: () => onSpeak(ex.jp),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: palette.hairline),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  FuriganaText(ex.jp, fontSize: 19),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    ex.zh,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: scheme.onSurface,
-                                    ),
-                                  ),
-                                  if (ex.noteZh.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      ex.noteZh,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: scheme.onSurfaceVariant,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Icon(
-                                Icons.volume_up_rounded,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
             if (point.tipZh.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(13),
@@ -727,7 +725,132 @@ class _GrammarPointCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (point.nuanceZh.isNotEmpty || point.examples.length > 1) ...[
+              const SizedBox(height: 10),
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 4),
+                  title: Text(
+                    '展開語感解說與更多例句',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  children: [
+                    if (point.nuanceZh.isNotEmpty) ...[
+                      Text(
+                        point.nuanceZh,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.65,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    for (final ex in point.examples.skip(1))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _ExampleTile(
+                          example: ex,
+                          isPrimary: false,
+                          onSpeak: onSpeak,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExampleTile extends StatelessWidget {
+  const _ExampleTile({
+    required this.example,
+    required this.isPrimary,
+    required this.onSpeak,
+  });
+
+  final SkeletonExample example;
+  final bool isPrimary;
+  final ValueChanged<String> onSpeak;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    return Material(
+      color: isPrimary
+          ? scheme.primaryContainer.withValues(alpha: 0.25)
+          : scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: () => onSpeak(example.jp),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isPrimary
+                  ? scheme.primary.withValues(alpha: 0.35)
+                  : palette.hairline,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FuriganaText(example.jp, fontSize: isPrimary ? 21 : 18),
+                    const SizedBox(height: 6),
+                    Text(
+                      example.zh,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: isPrimary
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    if (example.noteZh.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        example.noteZh,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Icon(
+                  Icons.volume_up_rounded,
+                  size: 18,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

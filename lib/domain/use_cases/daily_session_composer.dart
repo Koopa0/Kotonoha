@@ -10,12 +10,69 @@ import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
 import 'package:kotonoha/domain/models/study_progress.dart';
 
-/// Composes a focused 12-item daily mixed session from active studied units:
-/// ~50% due/weak grammar points & unresolved mistakes,
-/// ~35% fresh drills from currently-studying units,
-/// ~15% dynamic conjugation drills matching unlocked forms.
+/// Curated cross-unit confusion pack targeting high-interference grammar groups.
+class ConfusionPackSpec {
+  const ConfusionPackSpec({
+    required this.id,
+    required this.titleZh,
+    required this.subtitleZh,
+    required this.unitIds,
+    this.preferredCategories = const {},
+  });
+
+  final String id;
+  final String titleZh;
+  final String subtitleZh;
+  final Set<String> unitIds;
+  final Set<GrammarCategory> preferredCategories;
+}
+
+/// Composes focused daily mixed sessions, varied unit warm-ups, and cross-unit
+/// confusion packs from bundled units + lexicon.
 abstract final class DailySessionComposer {
   static const int defaultSessionSize = 12;
+
+  /// Six high-value cross-unit confusion drills spanning N5–N4.
+  static const List<ConfusionPackSpec> confusionPacks = [
+    ConfusionPackSpec(
+      id: 'pack-particles-core',
+      titleZh: 'は・が・も・の',
+      subtitleZh: '主題、對象與所屬助詞辨析',
+      unitIds: {'j1-l01', 'j1-l02', 'j2-l09', 'j2-l10'},
+      preferredCategories: {GrammarCategory.particle},
+    ),
+    ConfusionPackSpec(
+      id: 'pack-particles-loc',
+      titleZh: 'に・で・へ・と',
+      subtitleZh: '時間、場所、移動與手段',
+      unitIds: {'j1-l04', 'j1-l05', 'j2-l06', 'j2-l07'},
+      preferredCategories: {GrammarCategory.particle},
+    ),
+    ConfusionPackSpec(
+      id: 'pack-forms-core',
+      titleZh: 'て形・ない形・普通形',
+      subtitleZh: 'L14・L17・L19・L20 變形混排',
+      unitIds: {'j3-l14', 'j3-l17', 'j3-l19', 'j3-l20'},
+    ),
+    ConfusionPackSpec(
+      id: 'pack-obligation',
+      titleZh: '必須・不必・禁止',
+      subtitleZh: 'てはいけません vs なくてもいい vs なければ',
+      unitIds: {'j3-l15', 'j3-l17'},
+    ),
+    ConfusionPackSpec(
+      id: 'pack-conditionals',
+      titleZh: 'と・ば・たら・なら',
+      subtitleZh: '四條件語境總辨析（L23・L25・N4）',
+      unitIds: {'j4-l23', 'j4-l25', 'j4-n4-01'},
+    ),
+    ConfusionPackSpec(
+      id: 'pack-voice',
+      titleZh: '自他動詞・受身・使役',
+      subtitleZh: 'N4-02 雙洞語境與助詞配對',
+      unitIds: {'j4-n4-02'},
+    ),
+  ];
 
   static DrillSessionPlan compose({
     required List<LessonUnit> allUnits,
@@ -24,6 +81,7 @@ abstract final class DailySessionComposer {
     required DateTime now,
     Random? random,
     int targetCount = defaultSessionSize,
+    bool excludeListening = false,
   }) {
     final rng = random ?? Random();
     final activeIds = progress.activeUnitIds.toSet();
@@ -55,6 +113,7 @@ abstract final class DailySessionComposer {
 
     void tryAdd(DrillItem item) {
       if (selected.length >= targetCount) return;
+      if (excludeListening && item is ListenDrill) return;
       if (selectedIds.add(item.id)) {
         selected.add(item);
       }
@@ -161,21 +220,30 @@ abstract final class DailySessionComposer {
   ///
   /// Prioritizes unresolved mistakes and unseen/lowest-mastery grammar points,
   /// while round-robining across all available drill kinds so learners get a
-  /// lively mix of particle, sentence-builder, error-debug, and listening items.
+  /// lively mix of particle, sentence-builder, error-debug, dual-slot, and
+  /// listening items (honoring [excludeListening] for quiet mode).
   static DrillSessionPlan composeUnitWarmup({
     required LessonUnit unit,
     required StudyProgress progress,
     required DateTime now,
     int count = 5,
+    bool excludeListening = false,
+    bool allowRequeue = true,
     Random? random,
   }) {
     final rng = random ?? Random();
-    if (unit.drills.length <= count) {
+    final eligible = excludeListening
+        ? unit.drills.where((d) => d is! ListenDrill).toList(growable: false)
+        : unit.drills;
+    final pool = eligible.isNotEmpty ? eligible : unit.drills;
+
+    if (pool.length <= count) {
       return DrillSessionPlan(
         kind: SessionKind.unitPractice,
-        title: '${unit.code} 暖身練習',
-        subtitle: '${unit.drills.length} 題練習',
-        items: List<DrillItem>.unmodifiable(unit.drills),
+        title: '${unit.code} ${count <= 3 ? '三題微練習' : '暖身練習'}',
+        subtitle: '${pool.length} 題練習',
+        items: List<DrillItem>.unmodifiable(pool),
+        allowRequeue: allowRequeue,
       );
     }
 
@@ -186,7 +254,7 @@ abstract final class DailySessionComposer {
 
     // Group drills by kind, sorting each bucket by unseen/weakness priority.
     final byKind = <DrillKind, List<DrillItem>>{};
-    for (final drill in unit.drills) {
+    for (final drill in pool) {
       byKind.putIfAbsent(drill.kind, () => []).add(drill);
     }
     for (final bucket in byKind.values) {
@@ -223,8 +291,57 @@ abstract final class DailySessionComposer {
 
     return DrillSessionPlan(
       kind: SessionKind.unitPractice,
-      title: '${unit.code} 暖身練習',
+      title: '${unit.code} ${count <= 3 ? '三題微練習' : '暖身練習'}',
       subtitle: '${selected.length} 題多元練習',
+      items: List<DrillItem>.unmodifiable(selected),
+      allowRequeue: allowRequeue,
+    );
+  }
+
+  /// Composes a cross-unit confusion drill pack mixing contrasting grammar points.
+  static DrillSessionPlan composeConfusionPack({
+    required ConfusionPackSpec pack,
+    required List<LessonUnit> allUnits,
+    required StudyProgress progress,
+    required DateTime now,
+    int count = 8,
+    bool excludeListening = false,
+    Random? random,
+  }) {
+    final rng = random ?? Random();
+    final matchedUnits = allUnits
+        .where((u) => pack.unitIds.contains(u.id))
+        .toList(growable: false);
+    final preferredGpIds = <String>{
+      for (final u in matchedUnits)
+        for (final gp in u.grammarPoints)
+          if (pack.preferredCategories.isEmpty ||
+              pack.preferredCategories.contains(gp.category))
+            gp.id,
+    };
+
+    final scored = <(DrillItem, double)>[];
+    for (final u in matchedUnits) {
+      for (final d in u.drills) {
+        if (excludeListening && d is ListenDrill) continue;
+        final catBoost = preferredGpIds.contains(d.grammarPointId) ? 2.5 : 0.0;
+        final dualBoost = d is DualSlotDrill ? 3.5 : 0.0;
+        final debugBoost = d is ErrorDebugDrill ? 1.5 : 0.0;
+        final score =
+            catBoost +
+            dualBoost +
+            debugBoost +
+            _priorityScore(progress.mastery[d.grammarPointId], now, rng);
+        scored.add((d, score));
+      }
+    }
+    scored.sort((a, b) => b.$2.compareTo(a.$2));
+
+    final selected = scored.take(count).map((e) => e.$1).toList()..shuffle(rng);
+    return DrillSessionPlan(
+      kind: SessionKind.dailyMix,
+      title: '專題辨析 · ${pack.titleZh}',
+      subtitle: '${selected.length} 題跨課對比',
       items: List<DrillItem>.unmodifiable(selected),
     );
   }

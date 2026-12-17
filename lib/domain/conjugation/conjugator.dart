@@ -1,7 +1,24 @@
 // Copyright (c) 2026 Koopa
 // SPDX-License-Identifier: MIT
 
+import 'package:kotonoha/domain/conjugation/kana_normalizer.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
+
+/// Reverse deconjugation match mapping an inflected surface/reading back to its
+/// base [LexiconEntry] and grammatical form label.
+class ReverseConjugationMatch {
+  const ReverseConjugationMatch({
+    required this.entry,
+    required this.form,
+    required this.matchedSurface,
+    required this.formLabelZh,
+  });
+
+  final LexiconEntry entry;
+  final ConjugationForm form;
+  final String matchedSurface;
+  final String formLabelZh;
+}
 
 /// Deterministic Japanese verb & adjective conjugation engine for N5–N4.
 ///
@@ -453,6 +470,108 @@ abstract final class Conjugator {
       inflectionReading: infl,
       ruleExplanationZh: rule,
     );
+  }
+
+  /// Builds an offline reverse lookup map from normalized inflected forms
+  /// (including ichidan-derived polite chains like `待たされました` / `食べられました`)
+  /// back to their source [LexiconEntry] and [ConjugationForm].
+  static Map<String, List<ReverseConjugationMatch>> buildReverseIndex(
+    List<LexiconEntry> lexicon,
+  ) {
+    final index = <String, List<ReverseConjugationMatch>>{};
+    final seen = <String>{};
+
+    void add(
+      String keyRaw,
+      LexiconEntry entry,
+      ConjugationForm form,
+      String surface,
+      String labelZh,
+    ) {
+      final key = KanaNormalizer.normalize(keyRaw);
+      if (key.isEmpty) return;
+      final dedup = '$key|${entry.id}|$labelZh';
+      if (!seen.add(dedup)) return;
+      index
+          .putIfAbsent(key, () => [])
+          .add(
+            ReverseConjugationMatch(
+              entry: entry,
+              form: form,
+              matchedSurface: surface,
+              formLabelZh: labelZh,
+            ),
+          );
+    }
+
+    const derivedIchidanForms = {
+      ConjugationForm.potential,
+      ConjugationForm.passive,
+      ConjugationForm.causative,
+      ConjugationForm.causativePassive,
+    };
+    const politeChainSuffixes = [
+      ('ます', 'ます形'),
+      ('ません', 'ません形'),
+      ('ました', 'ました形'),
+      ('ませんでした', 'ませんでした形'),
+      ('て', 'て形'),
+      ('ない', 'ない形'),
+      ('た', 'た形'),
+      ('なかった', 'なかった形'),
+    ];
+
+    for (final entry in lexicon) {
+      for (final form in ConjugationForm.values) {
+        if (!form.supportedBy(entry.wordClass)) continue;
+        final res = conjugate(entry, form);
+        add(res.fullWritten, entry, form, res.fullWritten, form.shortLabelZh);
+        add(res.fullReading, entry, form, res.fullWritten, form.shortLabelZh);
+
+        // Derived ichidan stems (potential/passive/causative/causativePassive)
+        // also conjugate into polite/te/nai/ta chains (e.g. 食べられました).
+        if (derivedIchidanForms.contains(form) &&
+            res.fullWritten.endsWith('る') &&
+            res.fullReading.endsWith('る')) {
+          void indexDerivedChain(
+            String baseWritten,
+            String baseReading,
+            String prefixLabel,
+          ) {
+            final dStemW = _dropLast(baseWritten, 1);
+            final dStemR = _dropLast(baseReading, 1);
+            for (final (suffix, subLabel) in politeChainSuffixes) {
+              final surface = '$dStemW$suffix';
+              final reading = '$dStemR$suffix';
+              final label = '$prefixLabel・$subLabel';
+              add(surface, entry, form, surface, label);
+              add(reading, entry, form, surface, label);
+            }
+          }
+
+          indexDerivedChain(
+            res.fullWritten,
+            res.fullReading,
+            form.shortLabelZh,
+          );
+
+          // Non-す Godan verbs also have the natural contracted causative-passive
+          // stem `〜される` (e.g. 待たされる → 待たされました, 飲まされました).
+          if (form == ConjugationForm.causativePassive &&
+              entry.wordClass == WordClass.godan &&
+              !entry.reading.endsWith('す') &&
+              res.fullWritten.endsWith('せられる') &&
+              res.fullReading.endsWith('せられる')) {
+            final shortW = '${_dropLast(res.fullWritten, 4)}される';
+            final shortR = '${_dropLast(res.fullReading, 4)}される';
+            add(shortW, entry, form, shortW, '${form.shortLabelZh}（縮約）');
+            add(shortR, entry, form, shortW, '${form.shortLabelZh}（縮約）');
+            indexDerivedChain(shortW, shortR, '${form.shortLabelZh}（縮約）');
+          }
+        }
+      }
+    }
+    return index;
   }
 
   static String _lastChar(String s) => s.substring(s.length - 1);

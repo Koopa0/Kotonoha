@@ -3,11 +3,13 @@
 
 import 'dart:async';
 
+import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/data/services/external_link_service.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/conjugation/furigana_parser.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
+import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
 import 'package:kotonoha/domain/use_cases/daily_session_composer.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
@@ -36,6 +38,7 @@ class UnitDetailSheet extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     final progressRepo = context.watch<StudyProgressRepository>();
+    final quietMode = context.watch<SettingsRepository>().settings.quietMode;
     final speech = context.read<SpeechService>();
     final links = context.read<ExternalLinkService>();
     final status = progressRepo.progress.statusOf(unit.id);
@@ -329,6 +332,7 @@ class UnitDetailSheet extends StatelessWidget {
                                     unit: unit,
                                     progress: progressRepo.progress,
                                     now: DateTime.now(),
+                                    excludeListening: quietMode,
                                   );
                               final nav = Navigator.of(context);
                               nav.pop();
@@ -341,11 +345,16 @@ class UnitDetailSheet extends StatelessWidget {
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () {
+                              final filtered = quietMode
+                                  ? unit.drills
+                                        .where((d) => d is! ListenDrill)
+                                        .toList(growable: false)
+                                  : unit.drills;
                               final plan = DrillSessionPlan(
                                 kind: SessionKind.unitPractice,
                                 title: '${unit.code} 全課測驗',
-                                subtitle: '${unit.drills.length} 題完整檢核',
-                                items: unit.drills,
+                                subtitle: '${filtered.length} 題完整檢核',
+                                items: filtered,
                               );
                               final nav = Navigator.of(context);
                               nav.pop();

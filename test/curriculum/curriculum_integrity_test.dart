@@ -143,6 +143,7 @@ void main() {
       }
 
       final validGpIds = unit.grammarPoints.map((g) => g.id).toSet();
+      final coveredGpIds = <String>{};
       for (final drill in unit.drills) {
         expect(
           drillIds.add(drill.id),
@@ -155,6 +156,7 @@ void main() {
           reason:
               'Drill ${drill.id} references unknown grammarPointId ${drill.grammarPointId}',
         );
+        coveredGpIds.add(drill.grammarPointId);
         expect(
           drill.ttsText.contains('[') || drill.ttsText.contains(']'),
           isFalse,
@@ -195,6 +197,17 @@ void main() {
                     '${d.id} correctOrder token "$token" missing from tiles',
               );
             }
+            for (final alt in d.acceptableOrders) {
+              final altBank = List<String>.of(d.tiles);
+              for (final token in alt) {
+                expect(
+                  altBank.remove(token),
+                  isTrue,
+                  reason:
+                      '${d.id} acceptableOrder token "$token" missing from tiles',
+                );
+              }
+            }
           case final ErrorDebugDrill d:
             expect(d.errorIndex, inInclusiveRange(0, d.segments.length - 1));
             expect(
@@ -222,8 +235,41 @@ void main() {
             );
           case final ConjugationDrill d:
             expect(d.correctIndex, inInclusiveRange(0, d.options.length - 1));
+          case final DualSlotDrill d:
+            expect(
+              '___'.allMatches(d.sentenceTemplate).length,
+              2,
+              reason: '${d.id} must have exactly two ___ slots',
+            );
+            expect(
+              FuriganaParser.isValidMarkup(d.sentenceTemplate),
+              isTrue,
+              reason: '${d.id} invalid template furigana',
+            );
+            expect(
+              FuriganaParser.isValidMarkup(d.fullSentence),
+              isTrue,
+              reason: '${d.id} invalid fullSentence furigana',
+            );
+            expect(
+              d.slot1CorrectIndex,
+              inInclusiveRange(0, d.slot1Options.length - 1),
+            );
+            expect(
+              d.slot2CorrectIndex,
+              inInclusiveRange(0, d.slot2Options.length - 1),
+            );
         }
       }
+
+      // Every declared grammar point must be reachable by at least one drill
+      // so 127/127 mastery is strictly achievable.
+      final uncovered = validGpIds.difference(coveredGpIds);
+      expect(
+        uncovered,
+        isEmpty,
+        reason: '${unit.id} has unreachable grammar points: $uncovered',
+      );
     }
 
     // Validate conjugation lexicon and verify every entry conjugates cleanly.

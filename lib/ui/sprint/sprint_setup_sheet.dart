@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:kotonoha/data/repositories/curriculum_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
@@ -51,24 +52,26 @@ class _SprintSetupSheetState extends State<SprintSetupSheet> {
     }
   }
 
-  int _matchingPairCount(CurriculumRepository curriculum) {
-    final targetForms = _forms.isEmpty ? ConjugationForm.values : _forms;
-    final targetClasses = _classes.isEmpty ? WordClass.values : _classes;
-    var pairs = 0;
-    for (final entry in curriculum.lexicon) {
-      if (!targetClasses.contains(entry.wordClass)) continue;
-      for (final form in targetForms) {
-        if (form.supportedBy(entry.wordClass)) pairs++;
-      }
-    }
-    return pairs;
+  int _matchingPairCount(
+    CurriculumRepository curriculum,
+    StudyProgressRepository progressRepo,
+  ) {
+    return ConjugationSprintComposer.countAvailablePairs(
+      allUnits: curriculum.units,
+      lexicon: curriculum.lexicon,
+      progress: progressRepo.progress,
+      selectedForms: _forms.isEmpty ? null : _forms,
+      selectedClasses: _classes.isEmpty ? null : _classes,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final curriculum = context.read<CurriculumRepository>();
-    final matchingPairs = _matchingPairCount(curriculum);
+    final progressRepo = context.read<StudyProgressRepository>();
+    final matchingPairs = _matchingPairCount(curriculum, progressRepo);
+    final effectiveCount = math.min(_count, matchingPairs);
 
     return DraggableScrollableSheet(
       expand: false,
@@ -206,10 +209,25 @@ class _SprintSetupSheetState extends State<SprintSetupSheet> {
                         ),
                       ),
                       const SizedBox(height: 8),
+                    ] else if (matchingPairs < _count) ...[
+                      Text(
+                        '此篩選共有 $matchingPairs 個不重複詞彙組合，將為你出滿 $matchingPairs 題（不重複出題）。',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                     ],
                     FilledButton(
                       onPressed: matchingPairs > 0 ? _launch : null,
-                      child: Text('開始 $_count 題活用衝刺'),
+                      child: Text(
+                        matchingPairs > 0
+                            ? '開始 $effectiveCount 題活用衝刺'
+                            : '請調整篩選條件',
+                      ),
                     ),
                   ],
                 ),

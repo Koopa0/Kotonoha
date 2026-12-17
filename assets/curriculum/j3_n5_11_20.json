@@ -1523,6 +1523,31 @@
           "isResponsePrompt": true,
           "explanationZh": "接受對方「〜ましょうか」的好意提議時，最自然道地的回應是「すみません、お願いします」或「ええ、お願いします」。",
           "ttsText": "傘を貸しましょうか。"
+        },
+        {
+          "id": "j3-l14-d13",
+          "kind": "dual_slot",
+          "grammarPointId": "j3-l14-gp-te-form",
+          "promptZh": "同時選出正確的助詞與て形：「請用原子筆把名字寫在這裡。」",
+          "sentenceTemplate": "ここに 名前[なまえ] ___ ボールペンで ___ ください。",
+          "slot1LabelZh": "受詞助詞",
+          "slot1Options": [
+            "を",
+            "に",
+            "が"
+          ],
+          "slot1CorrectIndex": 0,
+          "slot2LabelZh": "動詞 て形（書く）",
+          "slot2Options": [
+            "書[か]いて",
+            "書[か]いで",
+            "書[か]って"
+          ],
+          "slot2CorrectIndex": 0,
+          "fullSentence": "ここに 名前[なまえ]を ボールペンで 書[か]いてください。",
+          "explanationZh": "「書く」的受詞（名字）用助詞「を」；五段動詞き結尾採イ音便（不濁化），變成「書いてください」。",
+          "ttsText": "ここに名前をボールペンで書いてください。",
+          "pitfallTag": "te_i_onbin"
         }
       ]
     },
@@ -2668,6 +2693,31 @@
           "isResponsePrompt": true,
           "explanationZh": "否定「〜なければなりませんか（必須做嗎）」的提問時，必須用「いいえ、〜なくてもいいです（不必做）」，絕不能誤答「てはいけません（禁止）」。",
           "ttsText": "このレポートは今日出さなければなりませんか。"
+        },
+        {
+          "id": "j3-l17-d13",
+          "kind": "dual_slot",
+          "grammarPointId": "j3-l17-gp-nakerebanarimasen",
+          "promptZh": "同時選出助詞與語氣：「圖書館的書必須在明天之前歸還。」",
+          "sentenceTemplate": "図書館[としょかん]の 本[ほん]は 明日[あした] ___ ___。",
+          "slot1LabelZh": "期限助詞",
+          "slot1Options": [
+            "までに",
+            "まで",
+            "から"
+          ],
+          "slot1CorrectIndex": 0,
+          "slot2LabelZh": "義務表現（返す）",
+          "slot2Options": [
+            "返[かえ]さなければなりません",
+            "返[かえ]さなくてもいいです",
+            "返[かえ]してはいけません"
+          ],
+          "slot2CorrectIndex": 0,
+          "fullSentence": "図書館[としょかん]の 本[ほん]は 明日[あした]までに 返[かえ]さなければなりません。",
+          "explanationZh": "表「在截止期限之前完成」用「までに」（「まで」表持續到某時）；義務「必須還」用五段ない形去い＋「なければなりません」。",
+          "ttsText": "図書館の本は明日までに返さなければなりません。",
+          "pitfallTag": "made_vs_madeni"
         }
       ]
     },
@@ -3051,6 +3101,49 @@
           "isResponsePrompt": true,
           "explanationZh": "被問「ご趣味は何ですか（您的興趣是什麼）」，回答「名詞です」或「V辭書形＋ことです（山に登ることです）」最自然。",
           "ttsText": "ご趣味は何ですか。"
+        },
+        {
+          "id": "j3-l18-d13",
+          "kind": "particle",
+          "grammarPointId": "j3-l18-gp-dict-form",
+          "promptZh": "選出正確的辭書形，表達「明天朋友會來我家」。（普通體）",
+          "sentenceTemplate": "明日[あした]、友達[ともだち]が うちへ ___。",
+          "options": [
+            "来[き]ます",
+            "来[く]る",
+            "来[き]る",
+            "来[こ]る"
+          ],
+          "correctIndex": 1,
+          "fullSentence": "明日[あした]、友達[ともだち]が うちへ 来[く]る。",
+          "explanationZh": "カ變動詞「来ます（きます）」的辭書形讀音變成「来る（くる）」，是 N5 最常唸錯的變形之一。",
+          "ttsText": "明日、友達がうちへ来る。",
+          "pitfallTag": "kuru_dict_reading"
+        },
+        {
+          "id": "j3-l18-d14",
+          "kind": "dual_slot",
+          "grammarPointId": "j3-l18-gp-dict-form",
+          "promptZh": "同時選出正確的辭書形與助詞：「會說一點點日文。」",
+          "sentenceTemplate": "日本語[にほんご]を 少[すこ]し ___ こと ___ できます。",
+          "slot1LabelZh": "動詞 辭書形（話します）",
+          "slot1Options": [
+            "話[はな]す",
+            "話[はな]しる",
+            "話[はな]した"
+          ],
+          "slot1CorrectIndex": 0,
+          "slot2LabelZh": "能力助詞",
+          "slot2Options": [
+            "が",
+            "を",
+            "に"
+          ],
+          "slot2CorrectIndex": 0,
+          "fullSentence": "日本語[にほんご]を 少[すこ]し 話[はな]すことが できます。",
+          "explanationZh": "五段動詞「話します（し→す）」轉為辭書形「話す」，加上「こと」名詞化後，能力「できます」前固定用助詞「が」。",
+          "ttsText": "日本語を少し話すことができます。",
+          "pitfallTag": "koto_ga_dekimasu"
         }
       ]
     },
@@ -3434,6 +3527,49 @@
           "isResponsePrompt": true,
           "explanationZh": "回應「〜たことがありますか」，肯定答「はい、あります」、否定答「いいえ、ありません／一度もありません」。",
           "ttsText": "京都へ行ったことがありますか。"
+        },
+        {
+          "id": "j3-l19-d13",
+          "kind": "particle",
+          "grammarPointId": "j3-l19-gp-ta-form",
+          "promptZh": "選出正確的た形，表達「昨天在咖啡廳讀了小說」。（普通體）",
+          "sentenceTemplate": "昨日[きのう] カフェで 小説[しょうせつ]を ___。",
+          "options": [
+            "読[よ]んた",
+            "読[よ]んだ",
+            "読[よ]いた",
+            "読[よ]った"
+          ],
+          "correctIndex": 1,
+          "fullSentence": "昨日[きのう] カフェで 小説[しょうせつ]を 読[よ]んだ。",
+          "explanationZh": "五段動詞「読みます（み）」屬撥音便，て形是濁音「読んで」，因此た形也保留濁音成為「読んだ」，不是「読んた」。",
+          "ttsText": "昨日カフェで小説を読んだ。",
+          "pitfallTag": "ta_form_voicing"
+        },
+        {
+          "id": "j3-l19-d14",
+          "kind": "dual_slot",
+          "grammarPointId": "j3-l19-gp-ta-form",
+          "promptZh": "同時選出正確的た形與接續：「我曾經在沖繩的海裡游過泳。」",
+          "sentenceTemplate": "沖縄[おきなわ]の 海[うみ]で ___ こと ___ あります。",
+          "slot1LabelZh": "動詞 た形（泳ぎます）",
+          "slot1Options": [
+            "泳[およ]いだ",
+            "泳[およ]いた",
+            "泳[およ]ぐ"
+          ],
+          "slot1CorrectIndex": 0,
+          "slot2LabelZh": "存在助詞",
+          "slot2Options": [
+            "が",
+            "を",
+            "に"
+          ],
+          "slot2CorrectIndex": 0,
+          "fullSentence": "沖縄[おきなわ]の 海[うみ]で 泳[およ]いだことが あります。",
+          "explanationZh": "五段「泳ぎます（ぎ）」イ音便保留濁音變「泳いだ」，搭配「ことがあります」表達人生經驗。",
+          "ttsText": "沖縄の海で泳いだことがあります。",
+          "pitfallTag": "ta_form_voicing"
         }
       ]
     },

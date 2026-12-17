@@ -39,6 +39,39 @@ class SettingsSheet extends StatelessWidget {
     messenger.showSnackBar(SnackBar(content: Text(result.message)));
   }
 
+  Future<void> _confirmJumpStart(
+    BuildContext context, {
+    required String label,
+    required int targetOrder,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('切換起點到 $label？'),
+        content: Text(
+          '會將 $label 之前的課別標記為「已學完」，並將首頁起點切到 $label（原有的文法熟練度紀錄會完整保留）。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('套用起點'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await masteryVm.jumpStartToUnitOrder(targetOrder);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('已切換首頁起點至 $label')));
+      }
+    }
+  }
+
   Future<void> _confirmReset(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -185,14 +218,77 @@ class SettingsSheet extends StatelessWidget {
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                title: const Text('安靜模式（捷運友善）'),
+                subtitle: const Text('關閉語音播放並自動略過聽力題，隨時可於題目右上角切換'),
+                value: s.quietMode,
+                onChanged: (v) =>
+                    unawaited(settingsRepo.update(s.copyWith(quietMode: v))),
+              ),
+              const SizedBox(height: 10),
+              const _Label('每日輕量目標'),
+              const SizedBox(height: 8),
+              SegmentedButton<int>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 3, label: Text('3 題')),
+                  ButtonSegment(value: 5, label: Text('5 題')),
+                  ButtonSegment(value: 10, label: Text('10 題')),
+                ],
+                selected: {s.dailyGoal},
+                onSelectionChanged: (sel) => unawaited(
+                  settingsRepo.update(s.copyWith(dailyGoal: sel.first)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: const Text('活用題預設使用日文鍵盤手打'),
-                subtitle: const Text('關閉時預設採單手點選（作答中仍可隨時切換）'),
+                subtitle: const Text('支援日文輸入法與羅馬拼音轉換（作答中仍可隨時切換）'),
                 value: s.preferTypingForConjugation,
                 onChanged: (v) => unawaited(
                   settingsRepo.update(
                     s.copyWith(preferTypingForConjugation: v),
                   ),
                 ),
+              ),
+              const Divider(height: 28),
+              const _Label('已有日文基礎？快速設定起始課別'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    label: const Text('從 J2 (L06) 開始'),
+                    onPressed: () => unawaited(
+                      _confirmJumpStart(
+                        context,
+                        label: 'J2 (L06)',
+                        targetOrder: 6,
+                      ),
+                    ),
+                  ),
+                  ActionChip(
+                    label: const Text('從 J3 (L11) 開始'),
+                    onPressed: () => unawaited(
+                      _confirmJumpStart(
+                        context,
+                        label: 'J3 (L11)',
+                        targetOrder: 11,
+                      ),
+                    ),
+                  ),
+                  ActionChip(
+                    label: const Text('從 J4 (L21) 開始'),
+                    onPressed: () => unawaited(
+                      _confirmJumpStart(
+                        context,
+                        label: 'J4 (L21)',
+                        targetOrder: 21,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const Divider(height: 28),
               const _Label('本機進度備份（單檔 JSON + SHA-256 校驗）'),

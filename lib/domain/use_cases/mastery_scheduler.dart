@@ -16,6 +16,11 @@ abstract final class MasteryScheduler {
     required DrillOutcome outcome,
     required DateTime now,
   }) {
+    // Never penalize or inflate SRS when a listening drill could not play audio.
+    if (!outcome.countsForMastery) {
+      return progress;
+    }
+
     final nextMastery = Map<String, MasteryRecord>.of(progress.mastery);
     nextMastery[outcome.grammarPointId] = _updateRecord(
       current:
@@ -27,12 +32,14 @@ abstract final class MasteryScheduler {
 
     if (outcome.conjugationBucket != null) {
       final bucketKey = 'conj:${outcome.conjugationBucket!}';
-      nextMastery[bucketKey] = _updateRecord(
-        current:
-            nextMastery[bucketKey] ?? MasteryRecord.initial(bucketKey, now),
-        outcome: outcome,
-        now: now,
-      );
+      if (bucketKey != outcome.grammarPointId) {
+        nextMastery[bucketKey] = _updateRecord(
+          current:
+              nextMastery[bucketKey] ?? MasteryRecord.initial(bucketKey, now),
+          outcome: outcome,
+          now: now,
+        );
+      }
     }
 
     final nextMistakes = Map<String, MistakeEntry>.of(progress.mistakes);
@@ -58,6 +65,22 @@ abstract final class MasteryScheduler {
       );
     }
 
+    // Track root-cause pitfall tags so Diagnostics can surface recurring traps.
+    final nextPitfalls = Map<String, int>.of(progress.pitfallCounts);
+    final tag = outcome.pitfallTag;
+    if (tag != null && tag.isNotEmpty) {
+      if (!outcome.correct) {
+        nextPitfalls[tag] = (nextPitfalls[tag] ?? 0) + 1;
+      } else if (nextPitfalls.containsKey(tag)) {
+        final remaining = nextPitfalls[tag]! - 1;
+        if (remaining <= 0) {
+          nextPitfalls.remove(tag);
+        } else {
+          nextPitfalls[tag] = remaining;
+        }
+      }
+    }
+
     final dateKey = StudyProgress.dateKeyOf(now);
     final nextActivity = Map<String, DailyActivity>.of(progress.dailyActivity);
     final today = nextActivity[dateKey];
@@ -65,13 +88,19 @@ abstract final class MasteryScheduler {
       dateKey: dateKey,
       answeredCount: (today?.answeredCount ?? 0) + 1,
       correctCount: (today?.correctCount ?? 0) + (outcome.correct ? 1 : 0),
+      learnedCardsCount: today?.learnedCardsCount ?? 0,
     );
 
-    // Automatically bring an unstudied unit into `studying` once practiced.
+    // Only grammar/unit sessions promote unstudied units into studying scope.
+    // Free conjugation sprints must NOT pollute the learner's active unit list.
     final nextStatuses = Map<String, UnitStatus>.of(progress.unitStatuses);
-    if ((nextStatuses[outcome.unitId] ?? UnitStatus.unstudied) ==
-        UnitStatus.unstudied) {
-      nextStatuses[outcome.unitId] = UnitStatus.studying;
+    var nextActiveUnit = progress.lastActiveUnitId;
+    if (outcome.trackUnitProgress) {
+      if ((nextStatuses[outcome.unitId] ?? UnitStatus.unstudied) ==
+          UnitStatus.unstudied) {
+        nextStatuses[outcome.unitId] = UnitStatus.studying;
+      }
+      nextActiveUnit = outcome.unitId;
     }
 
     return progress.copyWith(
@@ -79,6 +108,8 @@ abstract final class MasteryScheduler {
       mastery: nextMastery,
       mistakes: nextMistakes,
       dailyActivity: nextActivity,
+      pitfallCounts: nextPitfalls,
+      lastActiveUnitId: nextActiveUnit,
       updatedAt: now,
     );
   }
@@ -122,7 +153,14 @@ abstract final class MasteryScheduler {
     }
 
     // Clean, confident recall.
-    final nextLevel = (current.level + 1).clamp(1, 5);
+    // Prevent same-day cramming from jumping straight to Mastered (level >= 3):
+    // cross-day recall is required to earn level 3+.
+    final sameCalendarDay =
+        current.totalAttempts > 0 &&
+        StudyProgress.dateKeyOf(current.lastReviewedAt) ==
+            StudyProgress.dateKeyOf(now);
+    final rawNext = (current.level + 1).clamp(1, 5);
+    final nextLevel = sameCalendarDay && rawNext > 2 ? 2 : rawNext;
     final nextEase = (current.ease + 0.08).clamp(1.3, 3.0);
     final baseDays = _levelIntervals[nextLevel];
     final scaledDays = nextLevel >= 3

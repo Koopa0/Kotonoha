@@ -12,6 +12,57 @@ import 'package:kotonoha/domain/models/study_progress.dart';
 
 /// Composes a rapid conjugation sprint (10 or 20 questions) from the lexicon.
 abstract final class ConjugationSprintComposer {
+  /// Counts distinct valid `(entry, form)` pairs for the current filter so the
+  /// setup sheet honestly shows the exact achievable question count.
+  static int countAvailablePairs({
+    required List<LessonUnit> allUnits,
+    required List<LexiconEntry> lexicon,
+    required StudyProgress progress,
+    Set<ConjugationForm>? selectedForms,
+    Set<WordClass>? selectedClasses,
+  }) {
+    final activeIds = progress.activeUnitIds.toSet();
+    final activeOrders = allUnits
+        .where((u) => activeIds.contains(u.id))
+        .map((u) => u.order)
+        .toList(growable: false);
+    final maxOrder = activeOrders.isEmpty
+        ? 5
+        : activeOrders.reduce((a, b) => a > b ? a : b);
+    final effectiveOrder = max(maxOrder, 4);
+
+    final forms = (selectedForms != null && selectedForms.isNotEmpty)
+        ? selectedForms.toList(growable: false)
+        : ConjugationForm.values
+              .where((f) => f.introducedAtOrder <= effectiveOrder)
+              .toList(growable: false);
+    final effectiveForms = forms.isEmpty
+        ? const [
+            ConjugationForm.masu,
+            ConjugationForm.masen,
+            ConjugationForm.mashita,
+            ConjugationForm.masendeshita,
+          ]
+        : forms;
+
+    var count = 0;
+    for (final entry in lexicon) {
+      if (selectedClasses != null &&
+          selectedClasses.isNotEmpty &&
+          !selectedClasses.contains(entry.wordClass)) {
+        continue;
+      }
+      if ((selectedForms == null || selectedForms.isEmpty) &&
+          entry.unitOrder > max(effectiveOrder, 8)) {
+        continue;
+      }
+      for (final form in effectiveForms) {
+        if (form.supportedBy(entry.wordClass)) count++;
+      }
+    }
+    return count;
+  }
+
   static DrillSessionPlan compose({
     required List<LessonUnit> allUnits,
     required List<LexiconEntry> lexicon,
@@ -84,11 +135,13 @@ abstract final class ConjugationSprintComposer {
 
     final picked = <ConjugationDrill>[];
     final usedEntries = <String>{};
+    final usedPairs = <String>{};
 
     // First pass: prefer distinct words for variety.
     for (final pair in pairs) {
       if (picked.length >= count) break;
-      if (usedEntries.add(pair.$1.id)) {
+      final pairKey = '${pair.$1.id}:${pair.$2.name}';
+      if (usedEntries.add(pair.$1.id) && usedPairs.add(pairKey)) {
         picked.add(
           DistractorGenerator.buildDrill(
             entry: pair.$1,
@@ -100,17 +153,20 @@ abstract final class ConjugationSprintComposer {
       }
     }
 
-    // Second pass if requested count exceeds unique entries.
+    // Second pass: add remaining distinct `(entry, form)` pairs without repeats.
     for (final pair in pairs) {
       if (picked.length >= count) break;
-      picked.add(
-        DistractorGenerator.buildDrill(
-          entry: pair.$1,
-          form: pair.$2,
-          random: rng,
-          idOverride: 'sprint-${pair.$1.id}-${pair.$2.name}-${picked.length}',
-        ),
-      );
+      final pairKey = '${pair.$1.id}:${pair.$2.name}';
+      if (usedPairs.add(pairKey)) {
+        picked.add(
+          DistractorGenerator.buildDrill(
+            entry: pair.$1,
+            form: pair.$2,
+            random: rng,
+            idOverride: 'sprint-${pair.$1.id}-${pair.$2.name}-${picked.length}',
+          ),
+        );
+      }
     }
 
     final formSummary = effectiveForms.length <= 3

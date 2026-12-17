@@ -25,12 +25,17 @@ class DrillSessionPlan {
     required this.title,
     required this.subtitle,
     required this.items,
+    this.allowRequeue = true,
   });
 
   final SessionKind kind;
   final String title;
   final String subtitle;
   final List<DrillItem> items;
+
+  /// When false (e.g. 3-question micro sessions), misses stay in the notebook
+  /// without extending the promised question count.
+  final bool allowRequeue;
 }
 
 /// Outcome of answering one drill item on its first attempt in a session.
@@ -44,6 +49,9 @@ class DrillOutcome {
     required this.usedHint,
     required this.durationMs,
     this.conjugationBucket,
+    this.pitfallTag,
+    this.countsForMastery = true,
+    this.trackUnitProgress = true,
   });
 
   final String itemId;
@@ -54,6 +62,13 @@ class DrillOutcome {
   final bool usedHint;
   final int durationMs;
   final String? conjugationBucket;
+  final String? pitfallTag;
+
+  /// False when a listening item could not play audio (never penalizes or inflates SRS).
+  final bool countsForMastery;
+
+  /// False for free conjugation sprints so out-of-scope verbs do not auto-promote units.
+  final bool trackUnitProgress;
 }
 
 /// Aggregated result displayed when a session finishes.
