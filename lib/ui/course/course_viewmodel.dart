@@ -3,12 +3,17 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:kotonoha/data/repositories/curriculum_repository.dart';
+import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
+import 'package:kotonoha/domain/conjugation/conjugator.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
+import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
+import 'package:kotonoha/domain/use_cases/daily_session_composer.dart';
 
-/// Unified search match across units, grammar points, and lexicon entries.
+/// Unified search match across units, grammar points, lexicon entries, and
+/// reverse-deconjugated inflected forms.
 sealed class CourseSearchHit {
   const CourseSearchHit();
 }
@@ -29,14 +34,21 @@ final class LexiconSearchHit extends CourseSearchHit {
   final LexiconEntry entry;
 }
 
+final class ReverseLexiconSearchHit extends CourseSearchHit {
+  const ReverseLexiconSearchHit(this.match);
+  final ReverseConjugationMatch match;
+}
+
 /// ViewModel for the Course (J1–J4) curriculum roadmap tab.
 class CourseViewModel extends ChangeNotifier {
   CourseViewModel({
     required CurriculumRepository curriculum,
     required StudyProgressRepository progress,
+    SettingsRepository? settings,
     DateTime Function()? clock,
   }) : _curriculum = curriculum,
        _progressRepo = progress,
+       _settingsRepo = settings,
        _clock = clock ?? DateTime.now,
        _selectedBookId = curriculum.books.isNotEmpty
            ? curriculum.books.first.id
@@ -46,6 +58,7 @@ class CourseViewModel extends ChangeNotifier {
 
   final CurriculumRepository _curriculum;
   final StudyProgressRepository _progressRepo;
+  final SettingsRepository? _settingsRepo;
   final DateTime Function() _clock;
   String _selectedBookId;
   bool _disposed = false;
@@ -57,14 +70,24 @@ class CourseViewModel extends ChangeNotifier {
   List<LessonUnit> get unitsInSelectedBook =>
       _curriculum.unitsForBook(_selectedBookId);
 
-  /// Searches all 29 units, 127 grammar points, and 149 lexicon entries,
-  /// ranking exact/prefix word & unit matches ahead of body-text mentions.
+  /// Searches all 29 units, 127 grammar points, 149 lexicon entries, and
+  /// reverse-deconjugated forms (e.g. `食べなかった`, `待たされました`, `itte`).
   List<CourseSearchHit> search(String rawQuery) {
     final q = rawQuery.trim().toLowerCase();
     if (q.isEmpty) return const [];
 
     final scored = <(CourseSearchHit, int)>[];
+
+    // Offline reverse deconjugation first so inflected queries surface at top.
+    final reverseHits = _curriculum.reverseLookup(rawQuery);
+    final reverseEntryIds = <String>{};
+    for (final match in reverseHits.take(6)) {
+      reverseEntryIds.add(match.entry.id);
+      scored.add((ReverseLexiconSearchHit(match), 110));
+    }
+
     for (final entry in _curriculum.lexicon) {
+      if (reverseEntryIds.contains(entry.id)) continue;
       final w = entry.written.toLowerCase();
       final r = entry.reading.toLowerCase();
       final m = entry.meaningZh.toLowerCase();
@@ -106,6 +129,18 @@ class CourseViewModel extends ChangeNotifier {
     return scored.take(30).map((e) => e.$1).toList(growable: false);
   }
 
+  /// Composes a cross-unit confusion drill pack honoring quiet mode.
+  DrillSessionPlan buildConfusionPackPlan(ConfusionPackSpec pack) {
+    final quiet = _settingsRepo?.settings.quietMode ?? false;
+    return DailySessionComposer.composeConfusionPack(
+      pack: pack,
+      allUnits: _curriculum.units,
+      progress: _progressRepo.progress,
+      now: _clock(),
+      excludeListening: quiet,
+    );
+  }
+
   void selectBook(String bookId) {
     if (_selectedBookId == bookId) return;
     _selectedBookId = bookId;
@@ -141,11 +176,15 @@ class CourseViewModel extends ChangeNotifier {
   }
 
   DrillSessionPlan buildUnitPracticePlan(LessonUnit unit) {
+    final quiet = _settingsRepo?.settings.quietMode ?? false;
+    final items = quiet
+        ? unit.drills.where((d) => d.kind != DrillKind.listen).toList()
+        : unit.drills;
     return DrillSessionPlan(
       kind: SessionKind.unitPractice,
       title: '${unit.code} ${unit.titleJp}',
-      subtitle: '${unit.drills.length} 題單課實戰',
-      items: unit.drills,
+      subtitle: '${items.length} 題單課實戰',
+      items: List.unmodifiable(items),
     );
   }
 

@@ -5,8 +5,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:kotonoha/data/repositories/curriculum_repository.dart';
+import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
+import 'package:kotonoha/domain/use_cases/weakness_analyzer.dart';
 import 'package:kotonoha/ui/course/unit_detail_sheet.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
 import 'package:kotonoha/ui/learn/lesson_learn_screen.dart';
@@ -39,6 +41,7 @@ class _TodayScreenState extends State<TodayScreen> {
     _vm = TodayViewModel(
       curriculum: context.read<CurriculumRepository>(),
       progress: context.read<StudyProgressRepository>(),
+      settings: context.read<SettingsRepository>(),
       clock: widget.clock,
     );
   }
@@ -54,9 +57,23 @@ class _TodayScreenState extends State<TodayScreen> {
     unawaited(Navigator.of(context).push(LessonLearnScreen.route(unit)));
   }
 
+  void _startMicroPractice(LessonUnit unit) {
+    HapticFeedback.selectionClick();
+    final plan = _vm.composeMicroPractice(unit);
+    if (plan.items.isEmpty) return;
+    unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
+  }
+
   void _startWarmup(LessonUnit unit) {
     HapticFeedback.selectionClick();
     final plan = _vm.composeUnitWarmup(unit);
+    if (plan.items.isEmpty) return;
+    unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
+  }
+
+  void _startPitfall(PitfallStat pitfall) {
+    HapticFeedback.selectionClick();
+    final plan = _vm.composePitfallSession(pitfall);
     if (plan.items.isEmpty) return;
     unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
@@ -95,6 +112,8 @@ class _TodayScreenState extends State<TodayScreen> {
                 greetingZh: s.greetingZh,
                 weeklyActivity: s.weeklyActivity,
                 answeredToday: s.answeredToday,
+                dailyGoal: s.dailyGoal,
+                quietMode: s.quietMode,
               ),
               if (s.hasSaveError) ...[
                 const SizedBox(height: 12),
@@ -120,7 +139,9 @@ class _TodayScreenState extends State<TodayScreen> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                '正在學習 · ${focus.code}',
+                                s.focusSavedCardIndex > 0
+                                    ? '接著上次 · ${focus.code} 第 ${s.focusSavedCardIndex + 1} 張'
+                                    : '正在學習 · ${focus.code}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -169,17 +190,39 @@ class _TodayScreenState extends State<TodayScreen> {
                         const SizedBox(height: 20),
                         FilledButton.icon(
                           onPressed: () => _openLearn(focus),
-                          icon: const Icon(
-                            Icons.auto_stories_rounded,
+                          icon: Icon(
+                            s.focusSavedCardIndex > 0
+                                ? Icons.play_arrow_rounded
+                                : Icons.auto_stories_rounded,
                             size: 20,
                           ),
-                          label: const Text('預習學習卡'),
+                          label: Text(
+                            s.focusSavedCardIndex > 0 ? '繼續學習卡' : '預習學習卡',
+                          ),
                         ),
                         const SizedBox(height: 10),
-                        FilledButton.tonalIcon(
-                          onPressed: () => _startWarmup(focus),
-                          icon: const Icon(Icons.edit_note_rounded, size: 20),
-                          label: const Text('5 題暖身練習'),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 6,
+                              child: FilledButton.tonalIcon(
+                                onPressed: () => _startMicroPractice(focus),
+                                icon: const Icon(
+                                  Icons.timer_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('只練 3 題（1 分鐘）'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 4,
+                              child: OutlinedButton(
+                                onPressed: () => _startWarmup(focus),
+                                child: const Text('5 題暖身'),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -223,6 +266,66 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                 ],
               ),
+              if (s.topPitfall case final pitfall?) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: InkWell(
+                    onTap: () => _startPitfall(pitfall),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: palette.errorSoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.troubleshoot_rounded,
+                              color: palette.errorTone,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '上次容易混淆 · ${pitfall.labelZh}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '最近出錯 ${pitfall.missCount} 次 · 練 3 題快速釐清',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (s.unresolvedMistakeCount > 0) ...[
                 const SizedBox(height: 12),
                 Card(
@@ -356,12 +459,16 @@ class _GreetingHeader extends StatelessWidget {
     required this.greetingZh,
     required this.weeklyActivity,
     required this.answeredToday,
+    required this.dailyGoal,
+    required this.quietMode,
   });
 
   final String greetingJp;
   final String greetingZh;
   final List<bool> weeklyActivity;
   final int answeredToday;
+  final int dailyGoal;
+  final bool quietMode;
 
   @override
   Widget build(BuildContext context) {
@@ -393,6 +500,17 @@ class _GreetingHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(1),
                     ),
                   ),
+                  if (quietMode) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: '安靜模式開啟中（不播音、略過聽力題）',
+                      child: Icon(
+                        Icons.volume_off_rounded,
+                        size: 16,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 4),
@@ -412,12 +530,12 @@ class _GreetingHeader extends StatelessWidget {
               children: [
                 WeeklyRhythmStrip(activeDays: weeklyActivity),
                 const SizedBox(width: 8),
-                DailyGoalRing(done: answeredToday, goal: 10, size: 42),
+                DailyGoalRing(done: answeredToday, goal: dailyGoal, size: 42),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              '7 日節奏 · 今日 $answeredToday/10 題',
+              '7 日節奏 · 今日 $answeredToday/$dailyGoal 題',
               style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
             ),
           ],

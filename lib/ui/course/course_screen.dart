@@ -12,8 +12,10 @@ import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
+import 'package:kotonoha/domain/use_cases/daily_session_composer.dart';
 import 'package:kotonoha/ui/course/course_viewmodel.dart';
 import 'package:kotonoha/ui/course/unit_detail_sheet.dart';
+import 'package:kotonoha/ui/drill/drill_screen.dart';
 import 'package:kotonoha/ui/learn/interactive_conjugation_lab.dart';
 import 'package:kotonoha/ui/learn/lesson_learn_screen.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
@@ -34,11 +36,11 @@ class CourseScreen extends StatefulWidget {
 class _CourseScreenState extends State<CourseScreen> {
   static const List<String> _quickQueries = [
     'て形',
-    'ます',
+    '食べなかった',
+    '待たされました',
     'ない形',
     'は',
     'あげます',
-    '可能',
     '食べる',
     '敬語',
   ];
@@ -52,6 +54,7 @@ class _CourseScreenState extends State<CourseScreen> {
     _vm = CourseViewModel(
       curriculum: context.read<CurriculumRepository>(),
       progress: context.read<StudyProgressRepository>(),
+      settings: context.read<SettingsRepository>(),
     );
     _searchController = SearchController();
   }
@@ -63,14 +66,22 @@ class _CourseScreenState extends State<CourseScreen> {
     super.dispose();
   }
 
-  void _openLexiconPreview(LexiconEntry entry) {
+  void _openLexiconPreview(LexiconEntry entry, {ConjugationForm? initialForm}) {
     unawaited(
       showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => _QuickConjugationSheet(entry: entry),
+        builder: (_) =>
+            _QuickConjugationSheet(entry: entry, initialForm: initialForm),
       ),
     );
+  }
+
+  void _launchConfusionPack(ConfusionPackSpec pack) {
+    HapticFeedback.selectionClick();
+    final plan = _vm.buildConfusionPackPlan(pack);
+    if (plan.items.isEmpty) return;
+    unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
   @override
@@ -121,7 +132,7 @@ class _CourseScreenState extends State<CourseScreen> {
                       const SizedBox(height: 10),
                       SearchAnchor.bar(
                         searchController: _searchController,
-                        barHintText: '搜尋課別、文法或動詞',
+                        barHintText: '搜尋課別、文法或動詞變形（如 食べなかった）',
                         barElevation: const WidgetStatePropertyAll<double>(0),
                         barBackgroundColor: WidgetStatePropertyAll<Color>(
                           scheme.surfaceContainerLow,
@@ -134,7 +145,7 @@ class _CourseScreenState extends State<CourseScreen> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        viewHintText: '輸入關鍵字搜尋 29 課文法與 149 詞彙',
+                        viewHintText: '輸入文法、原形、變形（待たされました）或羅馬拼音',
                         viewElevation: 0,
                         viewBackgroundColor: scheme.surface,
                         suggestionsBuilder: (viewContext, controller) {
@@ -205,7 +216,84 @@ class _CourseScreenState extends State<CourseScreen> {
                           ];
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      Text(
+                        '跨課混淆專練（6 大高頻混戰）',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 86,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: DailySessionComposer.confusionPacks.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 10),
+                          itemBuilder: (_, i) {
+                            final pack = DailySessionComposer.confusionPacks[i];
+                            return SizedBox(
+                              width: 194,
+                              child: Card(
+                                margin: EdgeInsets.zero,
+                                child: InkWell(
+                                  onTap: () => _launchConfusionPack(pack),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 11,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                pack.titleZh,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: scheme.primary,
+                                                ),
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.play_arrow_rounded,
+                                              size: 18,
+                                              color: scheme.primary,
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          pack.subtitleZh,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: scheme.onSurfaceVariant,
+                                            height: 1.3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       SegmentedButton<String>(
                         showSelectedIcon: false,
                         segments: [
@@ -329,6 +417,35 @@ class _CourseScreenState extends State<CourseScreen> {
             );
           },
         );
+      case ReverseLexiconSearchHit(:final match):
+        return ListTile(
+          leading: CircleAvatar(
+            radius: 18,
+            backgroundColor: palette.inflectionSoft,
+            child: Icon(
+              Icons.history_edu_rounded,
+              size: 18,
+              color: palette.inflectionAccent,
+            ),
+          ),
+          title: Text(
+            '${match.matchedSurface}  ←  ${match.entry.written}（${match.entry.reading}）',
+            style: KotonohaTheme.jpTextStyle(
+              context,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          subtitle: Text(
+            '反查命中 · ${match.formLabelZh} · ${match.entry.meaningZh}',
+          ),
+          trailing: const Text('活用表', style: TextStyle(fontSize: 12)),
+          onTap: () {
+            controller.closeView('');
+            FocusManager.instance.primaryFocus?.unfocus();
+            _openLexiconPreview(match.entry, initialForm: match.form);
+          },
+        );
       case LexiconSearchHit(:final entry):
         return ListTile(
           leading: CircleAvatar(
@@ -361,9 +478,10 @@ class _CourseScreenState extends State<CourseScreen> {
 }
 
 class _QuickConjugationSheet extends StatefulWidget {
-  const _QuickConjugationSheet({required this.entry});
+  const _QuickConjugationSheet({required this.entry, this.initialForm});
 
   final LexiconEntry entry;
+  final ConjugationForm? initialForm;
 
   @override
   State<_QuickConjugationSheet> createState() => _QuickConjugationSheetState();
@@ -428,6 +546,7 @@ class _QuickConjugationSheetState extends State<_QuickConjugationSheet> {
               InteractiveConjugationLab(
                 entries: [widget.entry],
                 forms: supportedForms,
+                initialForm: widget.initialForm,
                 speed: speed,
                 isSpeaking: _isSpeaking,
                 onSpeak: (text) => unawaited(_speak(text)),

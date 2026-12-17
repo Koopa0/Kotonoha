@@ -93,9 +93,16 @@ class AppSettings {
     this.furigana = FuriganaPreference.always,
     this.speechSpeed = SpeechSpeed.normal,
     this.preferTypingForConjugation = false,
+    this.quietMode = false,
+    this.dailyGoal = 5,
   });
 
   factory AppSettings.fromJson(Map<String, Object?> json) {
+    final rawGoal = json['dailyGoal'];
+    final goal =
+        rawGoal is int && (rawGoal == 3 || rawGoal == 5 || rawGoal == 10)
+        ? rawGoal
+        : 5;
     return AppSettings(
       theme: AppThemePreference.fromWire(json['theme'] as String?),
       palette: PalettePreset.fromWire(json['palette'] as String?),
@@ -103,6 +110,8 @@ class AppSettings {
       speechSpeed: SpeechSpeed.fromWire(json['speechSpeed'] as String?),
       preferTypingForConjugation:
           json['preferTypingForConjugation'] as bool? ?? false,
+      quietMode: json['quietMode'] as bool? ?? false,
+      dailyGoal: goal,
     );
   }
 
@@ -112,12 +121,20 @@ class AppSettings {
   final SpeechSpeed speechSpeed;
   final bool preferTypingForConjugation;
 
+  /// When true, suppresses auto-TTS and omits listening drills from sessions.
+  final bool quietMode;
+
+  /// Gentle daily question goal (3, 5, or 10).
+  final int dailyGoal;
+
   AppSettings copyWith({
     AppThemePreference? theme,
     PalettePreset? palette,
     FuriganaPreference? furigana,
     SpeechSpeed? speechSpeed,
     bool? preferTypingForConjugation,
+    bool? quietMode,
+    int? dailyGoal,
   }) {
     return AppSettings(
       theme: theme ?? this.theme,
@@ -126,6 +143,8 @@ class AppSettings {
       speechSpeed: speechSpeed ?? this.speechSpeed,
       preferTypingForConjugation:
           preferTypingForConjugation ?? this.preferTypingForConjugation,
+      quietMode: quietMode ?? this.quietMode,
+      dailyGoal: dailyGoal ?? this.dailyGoal,
     );
   }
 
@@ -135,5 +154,7 @@ class AppSettings {
     'furigana': furigana.name,
     'speechSpeed': speechSpeed.name,
     'preferTypingForConjugation': preferTypingForConjugation,
+    'quietMode': quietMode,
+    'dailyGoal': dailyGoal,
   };
 }

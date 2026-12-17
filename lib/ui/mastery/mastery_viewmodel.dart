@@ -72,10 +72,14 @@ class MasteryViewModel extends ChangeNotifier {
   }
 
   DrillSessionPlan buildWeakGrammarSession(GrammarPoint point) {
+    final quiet = _settingsRepo.settings.quietMode;
     final unit = _curriculumRepo.unitById(point.unitId);
     final items =
         unit?.drills
-            .where((d) => d.grammarPointId == point.id)
+            .where(
+              (d) =>
+                  d.grammarPointId == point.id && (!quiet || d is! ListenDrill),
+            )
             .toList(growable: false) ??
         const <DrillItem>[];
     return DrillSessionPlan(
@@ -83,6 +87,58 @@ class MasteryViewModel extends ChangeNotifier {
       title: point.pattern,
       subtitle: '${items.length} 題弱點專練',
       items: items,
+    );
+  }
+
+  DrillSessionPlan buildPitfallSession(PitfallStat pitfall) {
+    final quiet = _settingsRepo.settings.quietMode;
+    final matching = <DrillItem>[];
+    for (final unit in _curriculumRepo.units) {
+      for (final drill in unit.drills) {
+        if (drill.pitfallTag != pitfall.tag) continue;
+        if (quiet && drill is ListenDrill) continue;
+        matching.add(drill);
+      }
+    }
+    if (matching.length < 3 && matching.isNotEmpty) {
+      final gpIds = matching.map((d) => d.grammarPointId).toSet();
+      final seenIds = matching.map((d) => d.id).toSet();
+      for (final unit in _curriculumRepo.units) {
+        for (final drill in unit.drills) {
+          if (seenIds.contains(drill.id)) continue;
+          if (!gpIds.contains(drill.grammarPointId)) continue;
+          if (quiet && drill is ListenDrill) continue;
+          matching.add(drill);
+          seenIds.add(drill.id);
+          if (matching.length >= 3) break;
+        }
+        if (matching.length >= 3) break;
+      }
+    }
+    final picked = matching.take(5).toList(growable: false);
+    return DrillSessionPlan(
+      kind: SessionKind.unitPractice,
+      title: pitfall.labelZh,
+      subtitle: '${picked.length} 題常錯診斷專練',
+      items: picked,
+    );
+  }
+
+  /// Marks units before [targetOrder] as completed and sets the unit at
+  /// [targetOrder] as the active studying focus for learners with prior Japanese.
+  Future<void> jumpStartToUnitOrder(int targetOrder) async {
+    final completedIds = _curriculumRepo.units
+        .where((u) => u.order < targetOrder)
+        .map((u) => u.id)
+        .toList(growable: false);
+    final focus = _curriculumRepo.units
+        .where((u) => u.order == targetOrder)
+        .firstOrNull;
+    if (focus == null) return;
+    await _progressRepo.markUnitsCompletedAndFocus(
+      completedUnitIds: completedIds,
+      focusUnitId: focus.id,
+      now: _clock(),
     );
   }
 

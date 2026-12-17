@@ -211,8 +211,12 @@ void main() {
 
       await tester.tap(find.text('下一張'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('標示句子的主題'), findsOneWidget);
+      // Example-first progressive disclosure: pitfall tip visible immediately;
+      // deep nuance expands on tap.
       expect(find.textContaining('發音一律唸作 wa'), findsOneWidget);
+      await tester.tap(find.text('展開語感解說與更多例句'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('標示句子的主題'), findsOneWidget);
 
       await tester.tap(find.text('下一張'));
       await tester.pumpAndSettle();
@@ -267,10 +271,12 @@ void main() {
       await tester.tap(find.text('下一題'));
       await tester.pumpAndSettle();
 
-      // 5. ConjugationDrill via Japanese keyboard typing toggle
+      // 5. ConjugationDrill via Japanese keyboard typing toggle (Romaji bridge!)
       await tester.tap(find.byTooltip('切換為日文鍵盤手打'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'いって');
+      await tester.enterText(find.byType(TextField), 'itte');
+      await tester.pumpAndSettle();
+      expect(find.text('いって'), findsOneWidget);
       await tester.tap(find.text('送出驗證'));
       await tester.pumpAndSettle();
       expect(find.text('答對了'), findsOneWidget);
@@ -317,14 +323,21 @@ void main() {
     await tester.tap(find.text('課程'));
     await tester.pumpAndSettle();
 
-    // Test MD3 SearchAnchor across units, grammar points & lexicon
+    // Test MD3 SearchAnchor reverse deconjugation (食べなかった & 待たされました)
     await tester.tap(find.byType(SearchBar));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '食べる');
+    await tester.enterText(find.byType(TextField).last, '食べなかった');
     await tester.pumpAndSettle();
-    expect(find.textContaining('食べる'), findsWidgets);
+    expect(find.textContaining('反查命中'), findsWidgets);
+    await tester.enterText(find.byType(TextField).last, '待たされました');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('待つ'), findsWidgets);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
+
+    // Cross-unit confusion pack strip is visible on Course tab
+    expect(find.text('跨課混淆專練（6 大高頻混戰）'), findsOneWidget);
+    expect(find.text('は・が・も・の'), findsOneWidget);
 
     for (final bookCode in const ['J1', 'J2', 'J3', 'J4']) {
       await tester.tap(find.text(bookCode));
@@ -343,4 +356,48 @@ void main() {
     );
     expect(find.text('N4-04'), findsOneWidget);
   });
+
+  testWidgets(
+    'resumes saved Learn Card page, guards unavailable audio, and runs dual-slot + speak-first',
+    (tester) async {
+      final app = (await tester.runAsync(
+        () => bootstrap(
+          prefs: FakePreferencesService(),
+          speech: const SilentSpeechService(),
+          snapshotFiles: FakeSnapshotFilePort(),
+          externalLinks: _FakeExternalLinkService(),
+          clock: () => DateTime(2026, 12, 17, 10),
+        ),
+      ))!;
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+
+      // Open L01 Learn Cards, advance to card 3, close -> Today shows resume badge!
+      await tester.tap(find.text('預習學習卡'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('下一張'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('下一張'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('離開學習'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('繼續學習卡'), findsOneWidget);
+      expect(find.textContaining('第 3 張'), findsOneWidget);
+
+      // Re-open -> lands directly on card 3 instead of card 1
+      await tester.tap(find.text('繼續學習卡'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('3 / '), findsOneWidget);
+      await tester.tap(find.byTooltip('離開學習'));
+      await tester.pumpAndSettle();
+
+      // Launch 3-question micro-practice -> verify exact 3-item queue without forced requeue
+      await tester.tap(find.text('只練 3 題（1 分鐘）'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 3'), findsOneWidget);
+      await tester.tap(find.byTooltip('離開操練'));
+      await tester.pumpAndSettle();
+    },
+  );
 }

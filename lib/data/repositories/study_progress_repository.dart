@@ -20,6 +20,19 @@ abstract class StudyProgressRepository extends ChangeNotifier {
 
   Future<bool> setUnitStatus(String unitId, UnitStatus status, DateTime now);
 
+  Future<bool> recordLearnProgress({
+    required String unitId,
+    required int pageIndex,
+    required DateTime now,
+    bool markActivity = false,
+  });
+
+  Future<bool> markUnitsCompletedAndFocus({
+    required List<String> completedUnitIds,
+    required String focusUnitId,
+    required DateTime now,
+  });
+
   Future<bool> resetAll(DateTime now);
 
   Future<bool> retrySave();
@@ -82,7 +95,64 @@ class LocalStudyProgressRepository extends StudyProgressRepository {
     final nextStatuses = Map<String, UnitStatus>.of(_progress.unitStatuses);
     nextStatuses[unitId] = status;
     return saveProgress(
-      _progress.copyWith(unitStatuses: nextStatuses, updatedAt: now),
+      _progress.copyWith(
+        unitStatuses: nextStatuses,
+        lastActiveUnitId: status == UnitStatus.studying
+            ? unitId
+            : _progress.lastActiveUnitId,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<bool> recordLearnProgress({
+    required String unitId,
+    required int pageIndex,
+    required DateTime now,
+    bool markActivity = false,
+  }) async {
+    final nextPositions = Map<String, int>.of(_progress.learnCardPositions);
+    nextPositions[unitId] = pageIndex;
+    Map<String, DailyActivity>? nextActivity;
+    if (markActivity) {
+      final dateKey = StudyProgress.dateKeyOf(now);
+      nextActivity = Map<String, DailyActivity>.of(_progress.dailyActivity);
+      final today = nextActivity[dateKey];
+      nextActivity[dateKey] = DailyActivity(
+        dateKey: dateKey,
+        answeredCount: today?.answeredCount ?? 0,
+        correctCount: today?.correctCount ?? 0,
+        learnedCardsCount: (today?.learnedCardsCount ?? 0) + 1,
+      );
+    }
+    return saveProgress(
+      _progress.copyWith(
+        lastActiveUnitId: unitId,
+        learnCardPositions: nextPositions,
+        dailyActivity: nextActivity,
+        updatedAt: now,
+      ),
+    );
+  }
+
+  @override
+  Future<bool> markUnitsCompletedAndFocus({
+    required List<String> completedUnitIds,
+    required String focusUnitId,
+    required DateTime now,
+  }) async {
+    final nextStatuses = Map<String, UnitStatus>.of(_progress.unitStatuses);
+    for (final id in completedUnitIds) {
+      nextStatuses[id] = UnitStatus.completed;
+    }
+    nextStatuses[focusUnitId] = UnitStatus.studying;
+    return saveProgress(
+      _progress.copyWith(
+        unitStatuses: nextStatuses,
+        lastActiveUnitId: focusUnitId,
+        updatedAt: now,
+      ),
     );
   }
 

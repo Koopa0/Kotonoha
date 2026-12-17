@@ -147,6 +147,178 @@ void main() {
     final tampered = raw.replaceFirst('"dark"', '"light"');
     expect(ProgressBackupCodec.tryDecode(tampered, fallbackNow: now), isNull);
   });
+
+  test('P0-1 & P0-2 & P1-5: audio guard, sprint isolation, same-day cap, and pitfall tracking', () {
+    var progress = StudyProgress.initial(now);
+
+    // P0-1: Unplayed audio (countsForMastery: false) must not record mistakes or alter mastery.
+    final afterSilentFail = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'j1-l01-d11',
+        unitId: 'j1-l01',
+        grammarPointId: 'j1-l01-gp-wa',
+        correct: false,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2500,
+        countsForMastery: false,
+      ),
+      now: now,
+    );
+    expect(afterSilentFail.unresolvedMistakes, isEmpty);
+    expect(afterSilentFail.mastery, isEmpty);
+
+    // P0-2: Conjugation sprint (trackUnitProgress: false) must NOT pollute unitStatuses.
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'conj:v-mottekuru:te',
+        unitId: 'j3-l17',
+        grammarPointId: 'conj:kuru:te',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 3000,
+        conjugationBucket: 'kuru:te',
+        trackUnitProgress: false,
+      ),
+      now: now,
+    );
+    expect(progress.statusOf('j3-l17'), UnitStatus.unstudied);
+    expect(progress.mastery['conj:kuru:te']?.correctCount, 1);
+
+    // P1-5: Same-day rapid recalls cap level at 2 (never instantly mastered);
+    // cross-day recall promotes cleanly to level 3.
+    for (var i = 0; i < 4; i++) {
+      progress = MasteryScheduler.applyOutcome(
+        progress: progress,
+        outcome: DrillOutcome(
+          itemId: 'j1-l01-d0$i',
+          unitId: 'j1-l01',
+          grammarPointId: 'j1-l01-gp-mo',
+          correct: true,
+          hesitated: false,
+          usedHint: false,
+          durationMs: 2000,
+        ),
+        now: now.add(Duration(minutes: i)),
+      );
+    }
+    expect(progress.mastery['j1-l01-gp-mo']!.level, 2);
+
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'j1-l01-d01',
+        unitId: 'j1-l01',
+        grammarPointId: 'j1-l01-gp-mo',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2000,
+      ),
+      now: now.add(const Duration(days: 1)),
+    );
+    expect(progress.mastery['j1-l01-gp-mo']!.level, 3);
+    final earnedInterval = progress.mastery['j1-l01-gp-mo']!.intervalDays;
+    final earnedDueAt = progress.mastery['j1-l01-gp-mo']!.dueAt;
+
+    // Another clean recall later on that same day must preserve level 3 and
+    // its earned interval (never demoting back to level 2).
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'j1-l01-d02',
+        unitId: 'j1-l01',
+        grammarPointId: 'j1-l01-gp-mo',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2000,
+      ),
+      now: now.add(const Duration(days: 1, minutes: 5)),
+    );
+    expect(progress.mastery['j1-l01-gp-mo']!.level, 3);
+    expect(progress.mastery['j1-l01-gp-mo']!.intervalDays, earnedInterval);
+    expect(progress.mastery['j1-l01-gp-mo']!.dueAt, earnedDueAt);
+
+    // Pitfall counter increments on miss and decrements back down on clean recall.
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'j1-l01-d03',
+        unitId: 'j1-l01',
+        grammarPointId: 'j1-l01-gp-mo',
+        correct: false,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 3000,
+        pitfallTag: 'wa_mo_overlap',
+      ),
+      now: now.add(const Duration(days: 2)),
+    );
+    expect(progress.pitfallCounts['wa_mo_overlap'], 1);
+
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'j1-l01-d03',
+        unitId: 'j1-l01',
+        grammarPointId: 'j1-l01-gp-mo',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2500,
+        pitfallTag: 'wa_mo_overlap',
+      ),
+      now: now.add(const Duration(days: 3)),
+    );
+    expect(progress.pitfallCounts['wa_mo_overlap'], isNull);
+  });
+
+  test('ConjugationSprintComposer avoids duplicate verb-form pairs on narrow filters', () {
+    const lexicon = [
+      LexiconEntry(
+        id: 'v-kuru',
+        written: '来る',
+        reading: 'くる',
+        meaningZh: '來',
+        wordClass: WordClass.kuru,
+        unitId: 'j1-l05',
+        unitOrder: 5,
+      ),
+      LexiconEntry(
+        id: 'v-mottekuru',
+        written: '持って来る',
+        reading: 'もってくる',
+        meaningZh: '帶來',
+        wordClass: WordClass.kuru,
+        unitId: 'j3-l17',
+        unitOrder: 17,
+      ),
+    ];
+    final progress = StudyProgress.initial(now);
+    final available = ConjugationSprintComposer.countAvailablePairs(
+      allUnits: [_sampleUnit()],
+      lexicon: lexicon,
+      progress: progress,
+      selectedForms: const {ConjugationForm.te},
+      selectedClasses: const {WordClass.kuru},
+    );
+    expect(available, 2);
+
+    final plan = ConjugationSprintComposer.compose(
+      allUnits: [_sampleUnit()],
+      lexicon: lexicon,
+      progress: progress,
+      selectedForms: const {ConjugationForm.te},
+      selectedClasses: const {WordClass.kuru},
+      random: Random(1),
+    );
+    expect(plan.items.length, 2);
+    expect(plan.items.map((e) => e.id).toSet().length, 2);
+  });
 }
 
 LessonUnit _sampleUnit() {

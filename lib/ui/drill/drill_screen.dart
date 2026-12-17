@@ -68,7 +68,9 @@ class _DrillScreenState extends State<DrillScreen> {
 
   void _maybeAutoSpeakListen() {
     final item = _vm.currentItem;
-    if (item is ListenDrill && _lastSpokenIndex != _vm.currentIndex) {
+    if (item is ListenDrill &&
+        !_vm.quietMode &&
+        _lastSpokenIndex != _vm.currentIndex) {
       _lastSpokenIndex = _vm.currentIndex;
       unawaited(_vm.speakCurrent());
     }
@@ -131,10 +133,12 @@ class _DrillScreenState extends State<DrillScreen> {
                     total: _vm.totalQueueLength,
                     progress: _vm.progressFraction,
                     furiganaMode: _vm.furiganaMode,
+                    quietMode: _vm.quietMode,
                     showTypingToggle: item is ConjugationDrill,
                     typingMode: _vm.typingMode,
                     onClose: () => Navigator.of(context).pop(),
                     onCycleFurigana: _vm.cycleFuriganaMode,
+                    onToggleQuietMode: () => unawaited(_vm.toggleQuietMode()),
                     onToggleTyping: _vm.toggleTypingMode,
                   ),
                   Expanded(
@@ -182,6 +186,13 @@ class _DrillScreenState extends State<DrillScreen> {
                               _FeedbackCard(
                                 item: item,
                                 correct: _vm.currentCorrect,
+                                isRequeuedTurn: _vm.isRequeuedTurn,
+                                matchedAlternativeOrder:
+                                    _vm.matchedAlternativeOrder,
+                                countedForMastery:
+                                    _vm.lastOutcomeCountedForMastery,
+                                dualSlot1Correct: _vm.dualSlot1Correct,
+                                dualSlot2Correct: _vm.dualSlot2Correct,
                                 furiganaVisibility: furiVisibility,
                                 speechSpeed: _vm.speechSpeed,
                                 isSpeaking: _vm.isSpeaking,
@@ -249,6 +260,12 @@ class _DrillScreenState extends State<DrillScreen> {
         palette,
       ),
       final ListenDrill d => _buildListen(
+        d,
+        furiganaVisibility,
+        scheme,
+        palette,
+      ),
+      final DualSlotDrill d => _buildDualSlot(
         d,
         furiganaVisibility,
         scheme,
@@ -596,6 +613,10 @@ class _DrillScreenState extends State<DrillScreen> {
     ColorScheme scheme,
     KotonohaPalette palette,
   ) {
+    final showTranscript = _vm.revealed || _vm.transcriptRevealed;
+    final showSpeakFirst =
+        drill.isResponsePrompt && !_vm.responseOptionsShown && !_vm.revealed;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -618,9 +639,44 @@ class _DrillScreenState extends State<DrillScreen> {
                   speed: _vm.speechSpeed,
                   onToggleSpeed: () => unawaited(_vm.toggleSpeechSpeed()),
                   isPlaying: _vm.isSpeaking,
-                  label: '再聽一次',
+                  label: _vm.quietMode ? '安靜模式中' : '再聽一次',
                 ),
-                if (_vm.revealed) ...[
+                if (_vm.listenAudioUnavailable && !_vm.revealed) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.warningSoft,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          _vm.quietMode
+                              ? '已開啟安靜模式，這題不計分也不影響熟練度。'
+                              : '這台裝置目前無法播放日語語音，這題不會扣分或列入錯題。',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: palette.warningTone,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (!_vm.transcriptRevealed) ...[
+                          const SizedBox(height: 6),
+                          TextButton(
+                            onPressed: _vm.revealListenTranscript,
+                            child: const Text('改看日文原句作答'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                if (showTranscript) ...[
                   const SizedBox(height: 18),
                   FuriganaText(
                     drill.transcript,
@@ -634,17 +690,186 @@ class _DrillScreenState extends State<DrillScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        for (var i = 0; i < drill.options.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _OptionTile(
-              label: drill.options[i],
-              useJpFont: drill.isResponsePrompt,
-              furiganaVisibility: furiganaVisibility,
-              state: _optionState(i, drill.correctIndex),
-              onTap: _vm.revealed ? null : () => unawaited(_vm.selectOption(i)),
+        if (showSpeakFirst)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: palette.hairline),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '先試著自己用日文回答',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '聽完對方說的話，先在心裡或輕聲說出回應，再展開選項驗證。',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.tonal(
+                  onPressed: _vm.revealResponseOptions,
+                  child: const Text('我說完了，看選項驗證'),
+                ),
+              ],
+            ),
+          )
+        else
+          for (var i = 0; i < drill.options.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _OptionTile(
+                label: drill.options[i],
+                useJpFont: drill.isResponsePrompt,
+                furiganaVisibility: furiganaVisibility,
+                state: _optionState(i, drill.correctIndex),
+                onTap: _vm.revealed
+                    ? null
+                    : () => unawaited(_vm.selectOption(i)),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _buildDualSlot(
+    DualSlotDrill drill,
+    FuriganaVisibility furiganaVisibility,
+    ColorScheme scheme,
+    KotonohaPalette palette,
+  ) {
+    String previewTemplate() {
+      if (_vm.revealed) return drill.fullSentence;
+      final parts = drill.sentenceTemplate.split('___');
+      if (parts.length != 3) return drill.sentenceTemplate;
+      final s1 = _vm.selectedSlot1 != null
+          ? drill.slot1Options[_vm.selectedSlot1!]
+          : '___';
+      final s2 = _vm.selectedSlot2 != null
+          ? drill.slot2Options[_vm.selectedSlot2!]
+          : '___';
+      return '${parts[0]}$s1${parts[1]}$s2${parts[2]}';
+    }
+
+    _OptionVisualState dualOptionState(int idx, int? selected, int correctIdx) {
+      if (!_vm.revealed) {
+        return idx == selected
+            ? _OptionVisualState.selected
+            : _OptionVisualState.idle;
+      }
+      if (idx == correctIdx) return _OptionVisualState.correct;
+      if (idx == selected) return _OptionVisualState.wrong;
+      return _OptionVisualState.dimmed;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+            child: Column(
+              children: [
+                Text(
+                  drill.promptZh,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FuriganaText(
+                  previewTemplate(),
+                  visibility: furiganaVisibility,
+                  fontSize: 22,
+                  textAlign: TextAlign.center,
+                  highlightBlank: !_vm.revealed,
+                  onPeek: _vm.markFuriganaPeeked,
+                ),
+              ],
             ),
           ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          '① ${drill.slot1LabelZh}',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: scheme.primary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (var i = 0; i < drill.slot1Options.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _OptionTile(
+                  label: drill.slot1Options[i],
+                  useJpFont: true,
+                  furiganaVisibility: furiganaVisibility,
+                  state: dualOptionState(
+                    i,
+                    _vm.selectedSlot1,
+                    drill.slot1CorrectIndex,
+                  ),
+                  onTap: _vm.revealed ? null : () => _vm.selectDualSlot1(i),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          '② ${drill.slot2LabelZh}',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: palette.inflectionAccent,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (var i = 0; i < drill.slot2Options.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _OptionTile(
+              label: drill.slot2Options[i],
+              useJpFont: true,
+              furiganaVisibility: furiganaVisibility,
+              state: dualOptionState(
+                i,
+                _vm.selectedSlot2,
+                drill.slot2CorrectIndex,
+              ),
+              onTap: _vm.revealed ? null : () => _vm.selectDualSlot2(i),
+            ),
+          ),
+        if (!_vm.revealed) ...[
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: (_vm.selectedSlot1 != null && _vm.selectedSlot2 != null)
+                ? () => unawaited(_vm.submitDualSlot())
+                : null,
+            child: const Text('確認兩格答案'),
+          ),
+        ],
       ],
     );
   }
@@ -667,10 +892,12 @@ class _TopBar extends StatelessWidget {
     required this.total,
     required this.progress,
     required this.furiganaMode,
+    required this.quietMode,
     required this.showTypingToggle,
     required this.typingMode,
     required this.onClose,
     required this.onCycleFurigana,
+    required this.onToggleQuietMode,
     required this.onToggleTyping,
   });
 
@@ -682,10 +909,12 @@ class _TopBar extends StatelessWidget {
   final int total;
   final double progress;
   final FuriganaPreference furiganaMode;
+  final bool quietMode;
   final bool showTypingToggle;
   final bool typingMode;
   final VoidCallback onClose;
   final VoidCallback onCycleFurigana;
+  final VoidCallback onToggleQuietMode;
   final VoidCallback onToggleTyping;
 
   @override
@@ -759,6 +988,17 @@ class _TopBar extends StatelessWidget {
                     size: 20,
                   ),
                 ),
+              IconButton(
+                onPressed: onToggleQuietMode,
+                tooltip: quietMode ? '關閉安靜模式（恢復播音）' : '開啟安靜模式（不播音）',
+                icon: Icon(
+                  quietMode
+                      ? Icons.volume_off_rounded
+                      : Icons.volume_up_outlined,
+                  size: 20,
+                  color: quietMode ? scheme.primary : null,
+                ),
+              ),
               TextButton(
                 onPressed: onCycleFurigana,
                 style: TextButton.styleFrom(
@@ -793,7 +1033,7 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-enum _OptionVisualState { idle, correct, wrong, dimmed }
+enum _OptionVisualState { idle, selected, correct, wrong, dimmed }
 
 class _OptionTile extends StatelessWidget {
   const _OptionTile({
@@ -820,6 +1060,12 @@ class _OptionTile extends StatelessWidget {
         scheme.surfaceContainer,
         palette.hairline,
         scheme.onSurface,
+        1.0,
+      ),
+      _OptionVisualState.selected => (
+        scheme.primaryContainer,
+        scheme.primary,
+        scheme.onPrimaryContainer,
         1.0,
       ),
       _OptionVisualState.correct => (
@@ -920,6 +1166,11 @@ class _ConjugationOptionCard extends StatelessWidget {
         palette.hairline,
         1.0,
       ),
+      _OptionVisualState.selected => (
+        scheme.primaryContainer,
+        scheme.primary,
+        1.0,
+      ),
       _OptionVisualState.correct => (
         palette.successSoft,
         palette.successTone,
@@ -991,6 +1242,11 @@ class _FeedbackCard extends StatelessWidget {
   const _FeedbackCard({
     required this.item,
     required this.correct,
+    required this.isRequeuedTurn,
+    required this.matchedAlternativeOrder,
+    required this.countedForMastery,
+    required this.dualSlot1Correct,
+    required this.dualSlot2Correct,
     required this.furiganaVisibility,
     required this.speechSpeed,
     required this.isSpeaking,
@@ -1000,11 +1256,39 @@ class _FeedbackCard extends StatelessWidget {
 
   final DrillItem item;
   final bool correct;
+  final bool isRequeuedTurn;
+  final bool matchedAlternativeOrder;
+  final bool countedForMastery;
+  final bool dualSlot1Correct;
+  final bool dualSlot2Correct;
   final FuriganaVisibility furiganaVisibility;
   final SpeechSpeed speechSpeed;
   final bool isSpeaking;
   final VoidCallback onSpeak;
   final VoidCallback onToggleSpeed;
+
+  String? _diagnosticNote() {
+    if (!countedForMastery) {
+      return '本次未播音，此題不計入熟練度與錯題紀錄。';
+    }
+    if (isRequeuedTurn && correct) {
+      return '本輪已修正完成！下次複習會再確認一次記憶是否穩定。';
+    }
+    if (matchedAlternativeOrder && correct) {
+      return '這樣排列也很自然！下方是本課建議的標準語序：';
+    }
+    if (!correct && item is DualSlotDrill) {
+      final d = item as DualSlotDrill;
+      if (dualSlot1Correct && !dualSlot2Correct) {
+        return '① ${d.slot1LabelZh}選對了，但 ② ${d.slot2LabelZh}需要再調整。';
+      }
+      if (!dualSlot1Correct && dualSlot2Correct) {
+        return '② ${d.slot2LabelZh}選對了，但 ① ${d.slot1LabelZh}搭配錯了。';
+      }
+      return '兩格搭配都有些落差，對照下方完整句感受助詞與動詞的連動。';
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1072,6 +1356,28 @@ class _FeedbackCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+            if (_diagnosticNote() case final note?) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  note,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
             GestureDetector(
               onTap: onSpeak,
               behavior: HitTestBehavior.opaque,

@@ -241,6 +241,77 @@ class _MasteryScreenState extends State<MasteryScreen> {
                   ),
                 ),
               ),
+              if (diag.pitfallStats.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '台灣學習者常錯原因診斷',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '系統追蹤你答錯的陷阱標籤，答對後會自動消退。',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        for (final p in diag.pitfallStats.take(5))
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            leading: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: palette.errorSoft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                '${p.missCount}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.errorTone,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              p.labelZh,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            trailing: TextButton(
+                              onPressed: () {
+                                final plan = _vm.buildPitfallSession(p);
+                                if (plan.items.isNotEmpty) {
+                                  unawaited(
+                                    Navigator.of(context)
+                                        .push(DrillScreen.route(plan)),
+                                  );
+                                }
+                              },
+                              child: const Text('練 3 題'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               if (diag.weakPoints.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Card(

@@ -157,12 +157,14 @@ class DailyActivity {
     required this.dateKey,
     required this.answeredCount,
     required this.correctCount,
+    this.learnedCardsCount = 0,
   });
 
   static DailyActivity? tryFromJson(Map<String, Object?> json) {
     final dateKey = json['dateKey'];
     final answeredCount = json['answeredCount'];
     final correctCount = json['correctCount'];
+    final learnedCardsCount = json['learnedCardsCount'];
     if (dateKey is! String || answeredCount is! int || correctCount is! int) {
       return null;
     }
@@ -170,17 +172,24 @@ class DailyActivity {
       dateKey: dateKey,
       answeredCount: answeredCount < 0 ? 0 : answeredCount,
       correctCount: correctCount < 0 ? 0 : correctCount,
+      learnedCardsCount: learnedCardsCount is int && learnedCardsCount > 0
+          ? learnedCardsCount
+          : 0,
     );
   }
 
   final String dateKey;
   final int answeredCount;
   final int correctCount;
+  final int learnedCardsCount;
+
+  bool get hasActivity => answeredCount > 0 || learnedCardsCount > 0;
 
   Map<String, Object?> toJson() => {
     'dateKey': dateKey,
     'answeredCount': answeredCount,
     'correctCount': correctCount,
+    if (learnedCardsCount > 0) 'learnedCardsCount': learnedCardsCount,
   };
 }
 
@@ -192,6 +201,9 @@ class StudyProgress {
     required this.mistakes,
     required this.dailyActivity,
     required this.updatedAt,
+    this.lastActiveUnitId,
+    this.learnCardPositions = const {},
+    this.pitfallCounts = const {},
   });
 
   factory StudyProgress.initial(DateTime now) => StudyProgress(
@@ -201,6 +213,7 @@ class StudyProgress {
     mistakes: const {},
     dailyActivity: const {},
     updatedAt: now,
+    lastActiveUnitId: 'j1-l01',
   );
 
   /// Honest decoder: skips malformed rows rather than throwing or inventing data.
@@ -272,12 +285,42 @@ class StudyProgress {
         ? (DateTime.tryParse(updatedAtRaw) ?? fallbackNow)
         : fallbackNow;
 
+    final lastActiveRaw = json['lastActiveUnitId'];
+    final lastActiveUnitId = lastActiveRaw is String && lastActiveRaw.isNotEmpty
+        ? lastActiveRaw
+        : null;
+
+    final learnPositions = <String, int>{};
+    final rawPositions = json['learnCardPositions'];
+    if (rawPositions is Map<String, Object?>) {
+      for (final entry in rawPositions.entries) {
+        final v = entry.value;
+        if (v is int && v >= 0) {
+          learnPositions[entry.key] = v;
+        }
+      }
+    }
+
+    final pitfallCounts = <String, int>{};
+    final rawPitfalls = json['pitfallCounts'];
+    if (rawPitfalls is Map<String, Object?>) {
+      for (final entry in rawPitfalls.entries) {
+        final v = entry.value;
+        if (v is int && v > 0) {
+          pitfallCounts[entry.key] = v;
+        }
+      }
+    }
+
     return StudyProgress(
       unitStatuses: Map<String, UnitStatus>.unmodifiable(statuses),
       mastery: Map<String, MasteryRecord>.unmodifiable(mastery),
       mistakes: Map<String, MistakeEntry>.unmodifiable(mistakes),
       dailyActivity: Map<String, DailyActivity>.unmodifiable(dailyActivity),
       updatedAt: updatedAt,
+      lastActiveUnitId: lastActiveUnitId,
+      learnCardPositions: Map<String, int>.unmodifiable(learnPositions),
+      pitfallCounts: Map<String, int>.unmodifiable(pitfallCounts),
     );
   }
 
@@ -286,6 +329,15 @@ class StudyProgress {
   final Map<String, MistakeEntry> mistakes;
   final Map<String, DailyActivity> dailyActivity;
   final DateTime updatedAt;
+
+  /// Most recently studied/practiced unit so Today resumes right where you left off.
+  final String? lastActiveUnitId;
+
+  /// Last viewed card index per unit inside LessonLearnScreen.
+  final Map<String, int> learnCardPositions;
+
+  /// Miss counter per `pitfallTag` for diagnostic root-cause insights.
+  final Map<String, int> pitfallCounts;
 
   UnitStatus statusOf(String unitId) =>
       unitStatuses[unitId] ?? UnitStatus.unstudied;
@@ -314,6 +366,9 @@ class StudyProgress {
     Map<String, MistakeEntry>? mistakes,
     Map<String, DailyActivity>? dailyActivity,
     DateTime? updatedAt,
+    String? lastActiveUnitId,
+    Map<String, int>? learnCardPositions,
+    Map<String, int>? pitfallCounts,
   }) {
     return StudyProgress(
       unitStatuses: unitStatuses != null
@@ -329,6 +384,13 @@ class StudyProgress {
           ? Map<String, DailyActivity>.unmodifiable(dailyActivity)
           : this.dailyActivity,
       updatedAt: updatedAt ?? this.updatedAt,
+      lastActiveUnitId: lastActiveUnitId ?? this.lastActiveUnitId,
+      learnCardPositions: learnCardPositions != null
+          ? Map<String, int>.unmodifiable(learnCardPositions)
+          : this.learnCardPositions,
+      pitfallCounts: pitfallCounts != null
+          ? Map<String, int>.unmodifiable(pitfallCounts)
+          : this.pitfallCounts,
     );
   }
 
@@ -340,6 +402,9 @@ class StudyProgress {
       for (final e in dailyActivity.entries) e.key: e.value.toJson(),
     },
     'updatedAt': updatedAt.toIso8601String(),
+    if (lastActiveUnitId != null) 'lastActiveUnitId': lastActiveUnitId,
+    if (learnCardPositions.isNotEmpty) 'learnCardPositions': learnCardPositions,
+    if (pitfallCounts.isNotEmpty) 'pitfallCounts': pitfallCounts,
   };
 
   static String dateKeyOf(DateTime time) {

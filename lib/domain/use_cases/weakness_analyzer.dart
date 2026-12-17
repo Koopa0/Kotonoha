@@ -61,6 +61,21 @@ class WeakGrammarPoint {
   final int lapseCount;
 }
 
+/// Recurring root-cause pitfall surfaced from tagged drill misses.
+class PitfallStat {
+  const PitfallStat({
+    required this.tag,
+    required this.labelZh,
+    required this.missCount,
+    required this.drillCount,
+  });
+
+  final String tag;
+  final String labelZh;
+  final int missCount;
+  final int drillCount;
+}
+
 /// Snapshot of learner diagnostics rendered on the Mastery tab.
 class MasteryDiagnostics {
   const MasteryDiagnostics({
@@ -68,6 +83,7 @@ class MasteryDiagnostics {
     required this.categoryAccuracy,
     required this.conjugationCells,
     required this.weakPoints,
+    required this.pitfallStats,
     required this.dueGrammarCount,
     required this.unresolvedMistakeCount,
     required this.totalAnsweredToday,
@@ -78,6 +94,7 @@ class MasteryDiagnostics {
   final Map<GrammarCategory, double?> categoryAccuracy;
   final List<ConjugationCellStat> conjugationCells;
   final List<WeakGrammarPoint> weakPoints;
+  final List<PitfallStat> pitfallStats;
   final int dueGrammarCount;
   final int unresolvedMistakeCount;
   final int totalAnsweredToday;
@@ -142,7 +159,7 @@ abstract final class WeaknessAnalyzer {
           if (isActive && rec.isDue(now)) {
             dueCount++;
           }
-          if (rec.accuracy < 0.85 || rec.lapseCount > 0) {
+          if (rec.accuracy < 0.85 || (rec.lapseCount > 0 && rec.level < 3)) {
             weakPoints.add(
               WeakGrammarPoint(
                 point: gp,
@@ -196,6 +213,29 @@ abstract final class WeaknessAnalyzer {
     }
     conjugationCells.sort((a, b) => a.accuracy.compareTo(b.accuracy));
 
+    final tagDrillCounts = <String, int>{};
+    for (final unit in units) {
+      for (final d in unit.drills) {
+        final t = d.pitfallTag;
+        if (t != null && t.isNotEmpty) {
+          tagDrillCounts[t] = (tagDrillCounts[t] ?? 0) + 1;
+        }
+      }
+    }
+    final pitfallStats = <PitfallStat>[];
+    for (final entry in progress.pitfallCounts.entries) {
+      if (entry.value <= 0) continue;
+      pitfallStats.add(
+        PitfallStat(
+          tag: entry.key,
+          labelZh: friendlyPitfallLabel(entry.key),
+          missCount: entry.value,
+          drillCount: tagDrillCounts[entry.key] ?? 0,
+        ),
+      );
+    }
+    pitfallStats.sort((a, b) => b.missCount.compareTo(a.missCount));
+
     final todayKey = StudyProgress.dateKeyOf(now);
     final todayAnswered = progress.dailyActivity[todayKey]?.answeredCount ?? 0;
     final streak = _computeStreak(progress.dailyActivity, now);
@@ -209,6 +249,7 @@ abstract final class WeaknessAnalyzer {
         conjugationCells,
       ),
       weakPoints: List<WeakGrammarPoint>.unmodifiable(weakPoints.take(8)),
+      pitfallStats: List<PitfallStat>.unmodifiable(pitfallStats.take(6)),
       dueGrammarCount: dueCount,
       unresolvedMistakeCount: progress.unresolvedMistakes.length,
       totalAnsweredToday: todayAnswered,
@@ -216,16 +257,38 @@ abstract final class WeaknessAnalyzer {
     );
   }
 
+  /// Human-readable Traditional Chinese labels for common tagged pitfalls.
+  static String friendlyPitfallLabel(String tag) {
+    const known = <String, String>{
+      'wa_mo_overlap': '助詞「も」覆蓋「は」，不可疊用「はも」',
+      'self_san': '自我介紹不可對自己加「さん」',
+      'iku_te_exception': '「行く」て形特例：行って（非 行いて）',
+      'nai_u_to_wa': '五段「う」結尾ない形變「わ」（買わない）',
+      'aru_nai_exception': '「ある」否定為「ない」（非 あらない）',
+      'kuru_nai_reading': '「来る」ない形讀作「こない」（非 きない）',
+      'relative_time_no_ni': '相對時間（今日／明日／毎日）不加「に」',
+      'aruite_no_de': '「歩いて」本身是動詞形態，不加「で」',
+      'hitori_de': '「一人で」固定用「で」，不用「と」',
+      'ga_object_skill': '能力／好惡／所有（好き・上手・分かる）對象用「が」',
+      'i_adj_no_da': 'い形容詞普通形絕不加「だ」',
+      'to_no_volition': '條件「と」後不可接意志、命令或「てください」',
+      'causative_double_o': '他動詞使役避免雙重「を」，被使役者改用「に」',
+      'passive_ni_agent': '受身句動作來源用「に」（不用「を」）',
+      'transitivity_teiru_tearu': '自動詞「ている」vs 他動詞「てある」狀態區分',
+    };
+    return known[tag] ?? tag.replaceAll('_', ' ');
+  }
+
   static int _computeStreak(Map<String, DailyActivity> daily, DateTime now) {
     var streak = 0;
     var cursor = DateTime(now.year, now.month, now.day);
     // Allow counting from yesterday if the learner has not started today yet.
-    if ((daily[StudyProgress.dateKeyOf(cursor)]?.answeredCount ?? 0) == 0) {
+    if (!(daily[StudyProgress.dateKeyOf(cursor)]?.hasActivity ?? false)) {
       cursor = cursor.subtract(const Duration(days: 1));
     }
     while (true) {
       final key = StudyProgress.dateKeyOf(cursor);
-      if ((daily[key]?.answeredCount ?? 0) <= 0) break;
+      if (!(daily[key]?.hasActivity ?? false)) break;
       streak++;
       cursor = cursor.subtract(const Duration(days: 1));
     }
