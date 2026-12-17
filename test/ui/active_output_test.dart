@@ -197,12 +197,17 @@ void main() {
       await tester.tap(find.text('我說完了，看選項驗證'));
       await tester.pumpAndSettle();
 
-      // Deliberately pick wrong answer -> must NOT log mistake or requeue!
+      // Deliberately pick wrong answer -> must NOT log mistake, requeue, or show in missed summary!
       await tester.tap(find.text('はい、借ります。'));
       await tester.pumpAndSettle();
       expect(find.textContaining('不計入熟練度與錯題紀錄'), findsOneWidget);
       expect(progressRepo.progress.unresolvedMistakes, isEmpty);
       expect(find.text('完成結算'), findsOneWidget);
+
+      await tester.tap(find.text('完成結算'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('未播音不計分'), findsOneWidget);
+      expect(find.textContaining('收錄至複習清單'), findsNothing);
     },
   );
 

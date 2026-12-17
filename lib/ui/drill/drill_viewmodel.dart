@@ -125,15 +125,19 @@ class DrillViewModel extends ChangeNotifier {
       _queue.isEmpty ? 1.0 : (_index / _queue.length).clamp(0.0, 1.0);
 
   SessionSummary buildSummary() {
-    final outcomes = _plan.items
+    final allFirst = _plan.items
         .map((item) => _firstOutcomes[item.id])
         .whereType<DrillOutcome>()
+        .toList(growable: false);
+    final scored = allFirst
+        .where((outcome) => outcome.countsForMastery)
         .toList(growable: false);
     return SessionSummary(
       kind: _plan.kind,
       title: _plan.title,
-      outcomes: outcomes,
+      outcomes: scored,
       requeuedCount: _requeuedIds.length,
+      unscoredCount: allFirst.length - scored.length,
     );
   }
 

@@ -78,12 +78,18 @@ class SessionSummary {
     required this.title,
     required this.outcomes,
     required this.requeuedCount,
+    this.unscoredCount = 0,
   });
 
   final SessionKind kind;
   final String title;
+
+  /// Scored first-try outcomes (unscored audio-unavailable items are excluded).
   final List<DrillOutcome> outcomes;
   final int requeuedCount;
+
+  /// Number of completed items skipped from scoring (e.g. audio unavailable).
+  final int unscoredCount;
 
   int get totalCount => outcomes.length;
 

@@ -103,7 +103,9 @@ class SessionSummaryScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  missedItems.isEmpty
+                  summary.totalCount == 0 && summary.unscoredCount > 0
+                      ? '${summary.title} · 已完成 ${summary.unscoredCount} 題（未播音不計分）'
+                      : missedItems.isEmpty
                       ? '${summary.title} · 全部一次答對，語感越來越穩了'
                       : '${summary.title} · 猶豫的句子已收進複習清單',
                   textAlign: TextAlign.center,
@@ -123,11 +125,13 @@ class SessionSummaryScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _Metric(
-                          value: '$pct%',
+                          value: summary.totalCount == 0 ? '—' : '$pct%',
                           label: '首次答對率',
-                          valueColor: pct >= 80
-                              ? palette.successTone
-                              : palette.warningTone,
+                          valueColor: summary.totalCount == 0
+                              ? scheme.onSurfaceVariant
+                              : (pct >= 80
+                                    ? palette.successTone
+                                    : palette.warningTone),
                         ),
                         _Metric(
                           value:

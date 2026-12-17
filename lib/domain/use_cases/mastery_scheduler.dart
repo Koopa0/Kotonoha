@@ -153,25 +153,35 @@ abstract final class MasteryScheduler {
     }
 
     // Clean, confident recall.
-    // Prevent same-day cramming from jumping straight to Mastered (level >= 3):
-    // cross-day recall is required to earn level 3+.
+    // Prevent same-day cramming from promoting past level 2, while preserving
+    // any already-earned cross-day mastery level (>= 3) and interval.
     final sameCalendarDay =
         current.totalAttempts > 0 &&
         StudyProgress.dateKeyOf(current.lastReviewedAt) ==
             StudyProgress.dateKeyOf(now);
     final rawNext = (current.level + 1).clamp(1, 5);
-    final nextLevel = sameCalendarDay && rawNext > 2 ? 2 : rawNext;
-    final nextEase = (current.ease + 0.08).clamp(1.3, 3.0);
+    final preserveEarnedSameDay = sameCalendarDay && current.level >= 2;
+    final nextLevel = preserveEarnedSameDay
+        ? current.level
+        : (sameCalendarDay && rawNext > 2 ? 2 : rawNext);
+    final nextEase = preserveEarnedSameDay
+        ? current.ease
+        : (current.ease + 0.08).clamp(1.3, 3.0);
     final baseDays = _levelIntervals[nextLevel];
-    final scaledDays = nextLevel >= 3
-        ? (baseDays * (nextEase / 2.3)).round().clamp(baseDays, 45)
-        : baseDays;
+    final scaledDays = preserveEarnedSameDay
+        ? current.intervalDays
+        : (nextLevel >= 3
+              ? (baseDays * (nextEase / 2.3)).round().clamp(baseDays, 45)
+              : baseDays);
+    final nextDueAt = preserveEarnedSameDay
+        ? current.dueAt
+        : now.add(Duration(days: scaledDays));
     return MasteryRecord(
       skillId: current.skillId,
       level: nextLevel,
       ease: nextEase,
       intervalDays: scaledDays,
-      dueAt: now.add(Duration(days: scaledDays)),
+      dueAt: nextDueAt,
       correctCount: current.correctCount + 1,
       wrongCount: current.wrongCount,
       lapseCount: current.lapseCount,

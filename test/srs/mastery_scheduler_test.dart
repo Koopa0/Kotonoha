@@ -221,6 +221,27 @@ void main() {
       now: now.add(const Duration(days: 1)),
     );
     expect(progress.mastery['j1-l01-gp-mo']!.level, 3);
+    final earnedInterval = progress.mastery['j1-l01-gp-mo']!.intervalDays;
+    final earnedDueAt = progress.mastery['j1-l01-gp-mo']!.dueAt;
+
+    // Another clean recall later on that same day must preserve level 3 and
+    // its earned interval (never demoting back to level 2).
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'j1-l01-d02',
+        unitId: 'j1-l01',
+        grammarPointId: 'j1-l01-gp-mo',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2000,
+      ),
+      now: now.add(const Duration(days: 1, minutes: 5)),
+    );
+    expect(progress.mastery['j1-l01-gp-mo']!.level, 3);
+    expect(progress.mastery['j1-l01-gp-mo']!.intervalDays, earnedInterval);
+    expect(progress.mastery['j1-l01-gp-mo']!.dueAt, earnedDueAt);
 
     // Pitfall counter increments on miss and decrements back down on clean recall.
     progress = MasteryScheduler.applyOutcome(
