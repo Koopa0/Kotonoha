@@ -45,6 +45,9 @@ abstract class SpeechService {
   /// If [generation] is provided, only that play is cancelled. A stale
   /// cleanup from an old route is ignored once a newer play has started.
   Future<void> stop({int? generation});
+
+  /// Updates the TTS playback speed (0.34 slow .. 0.50 normal).
+  Future<void> setRate(double rate);
 }
 
 /// Platform TTS operations the production service interprets. Tests inject
@@ -53,6 +56,7 @@ abstract class SpeechService {
 abstract class TtsClient {
   Future<Object?> speak(String text);
   Future<void> stop();
+  Future<void> setSpeechRate(double rate) async {}
 }
 
 /// Default implementation backed by the platform's TTS engine (Google TTS on
@@ -159,6 +163,14 @@ class FlutterTtsSpeechService implements SpeechService {
     } catch (_) {}
   }
 
+  @override
+  Future<void> setRate(double rate) async {
+    if (!ready) return;
+    try {
+      await client.setSpeechRate(rate);
+    } catch (_) {}
+  }
+
   void _settlePending(SpeechPlaybackResult result) {
     final pending = _pending;
     _pending = null;
@@ -207,6 +219,9 @@ class FlutterTtsClient implements TtsClient {
 
   @override
   Future<void> stop() => _tts.stop();
+
+  @override
+  Future<void> setSpeechRate(double rate) => _tts.setSpeechRate(rate);
 }
 
 /// A no-op speech service for tests and environments without TTS.
@@ -229,4 +244,7 @@ class SilentSpeechService implements SpeechService {
 
   @override
   Future<void> stop({int? generation}) async {}
+
+  @override
+  Future<void> setRate(double rate) async {}
 }

@@ -20,10 +20,10 @@ concurrency:
 
 env:
   # Pinned to the last validated stable hotfix. pubspec floors
-  # flutter: ">=3.47.0"; an unpinned stable can flip format/analyze
+  # flutter: ">=3.50.0"; an unpinned stable can flip format/analyze
   # red with zero code change. Bump this with a same-line hotfix
   # eval — do not casually flutter upgrade a shared host SDK.
-  FLUTTER_VERSION: "3.47.3"
+  FLUTTER_VERSION: "3.50.3"
 
 jobs:
   verify:
@@ -102,7 +102,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: OS partial-write probe (isolated process)
+      - name: Persistence recovery and retry probe
         env:
           KOTONOHA_RUN_OS_PARTIAL: "1"
         run: bash tool/run_os_partial_probe.sh
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
@@ -215,7 +215,7 @@ jobs:
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:

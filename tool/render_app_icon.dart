@@ -18,10 +18,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kotonoha/ui/core/theme/app_colors.dart';
+import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _LeafIcon extends CustomPainter {
   const _LeafIcon({required this.withBackground, required this.leafFactor});
@@ -37,15 +37,18 @@ class _LeafIcon extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width;
 
+    const palette = KotonohaPalette.light;
+    const celadon = Color(0xFF5E9387);
+
     if (withBackground) {
-      canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.paper);
+      canvas.drawRect(Offset.zero & size, Paint()..color = palette.paper);
       // A faint warmth in the upper corner — light falling onto the page.
       canvas.drawRect(
         Offset.zero & size,
         Paint()
           ..shader = ui.Gradient.radial(Offset(s * 0.72, s * 0.26), s * 0.62, [
-            AppColors.komorebi.withValues(alpha: 0.10),
-            AppColors.komorebi.withValues(alpha: 0),
+            palette.komorebi.withValues(alpha: 0.10),
+            palette.komorebi.withValues(alpha: 0),
           ]),
       );
     }
@@ -68,8 +71,8 @@ class _LeafIcon extends CustomPainter {
       Paint()
         ..isAntiAlias = true
         ..shader = ui.Gradient.linear(Offset(0, -h), Offset(0, h), [
-          Color.lerp(AppColors.accent, AppColors.washiFleck, 0.10)!,
-          Color.lerp(AppColors.accent, AppColors.ink, 0.24)!,
+          Color.lerp(celadon, palette.washiFleck, 0.10)!,
+          Color.lerp(celadon, palette.stemInk, 0.24)!,
         ]),
     );
 
@@ -84,7 +87,7 @@ class _LeafIcon extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeWidth = s * 0.013
-        ..color = AppColors.paper.withValues(alpha: 0.88),
+        ..color = palette.paper.withValues(alpha: 0.88),
     );
 
     // Two faint pairs of side veins.
@@ -93,7 +96,7 @@ class _LeafIcon extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = s * 0.0065
-      ..color = AppColors.paper.withValues(alpha: 0.5);
+      ..color = palette.paper.withValues(alpha: 0.5);
     for (final t in [0.34, 0.02]) {
       final y = h * t;
       canvas
@@ -123,14 +126,14 @@ class _LeafIcon extends CustomPainter {
         glint,
         s * 0.050,
         Paint()
-          ..color = AppColors.komorebi.withValues(alpha: 0.55)
+          ..color = palette.komorebi.withValues(alpha: 0.55)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
       )
       ..drawCircle(
         glint,
         s * 0.018,
         Paint()
-          ..color = Color.lerp(AppColors.komorebi, AppColors.washiFleck, 0.30)!,
+          ..color = Color.lerp(palette.komorebi, palette.washiFleck, 0.30)!,
       );
 
     canvas.restore();

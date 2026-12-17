@@ -59,9 +59,9 @@ python3 tool/require_flutter_test_report.py \
   --report "$report" \
   --min-passed 3 \
   --forbid-skip \
-  --require-name 'app launches and the home screen renders without crashing' \
-  --require-name 'real navigation: home → lessons → study a row → reach its test' \
-  --require-name 'real navigation: the 五十音図 grid renders the full row span'
+  --require-name 'app launches on Today tab with bundled J1–J4 curriculum' \
+  --require-name 'real navigation: Today → Lesson Learn Cards → Warm-up Drill' \
+  --require-name 'real navigation: Course J1–J4 roadmap, SearchAnchor, and Progress tab'
 report_status=$?
 set -e
 if ((flutter_status != 0 || report_status != 0)); then
