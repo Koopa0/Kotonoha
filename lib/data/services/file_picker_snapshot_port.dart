@@ -25,16 +25,13 @@ Future<Uri?> defaultSnapshotPickerSave({
     fileName: fileName,
     bytes: bytes,
     mimeType: 'application/json',
-    type: FileType.custom,
-    allowedExtensions: const ['json'],
   );
 }
 
 /// System save-as. Darwin / desktop / web keep [FilePicker.saveFile] (those
-/// hosts already confirm the write). Android does **not** — locked
-/// `android_file_picker` 1.1.1 returns a URI after `openOutputStream` is
-/// null, so a URI is not a completed write. Android goes through
-/// [AndroidSafSnapshotPort] instead (SAF, no extra storage permission).
+/// hosts already confirm the write). Android uses [AndroidSafSnapshotPort]
+/// directly (SAF, no extra storage permission) to guarantee write completion
+/// rather than trusting a picker URI alone.
 class FilePickerSnapshotPort implements SnapshotFilePort {
   FilePickerSnapshotPort({
     SnapshotFilePort? android,
