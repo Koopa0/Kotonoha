@@ -32,6 +32,9 @@ class FakeTtsClient implements TtsClient {
   Future<void> stop() async {
     stopCount++;
   }
+
+  @override
+  Future<void> setSpeechRate(double rate) async {}
 }
 
 /// Scripted listen-first service for widget tests. Each [play] consumes the
@@ -69,6 +72,9 @@ class ScriptedSpeechService implements SpeechService {
     _generation++;
     stopCount++;
   }
+
+  @override
+  Future<void> setRate(double rate) async {}
 }
 
 /// Each [play] waits until [complete] or [stop]. Unlike
@@ -118,6 +124,9 @@ class ControllableSpeechService implements SpeechService {
       _pending = null;
     }
   }
+
+  @override
+  Future<void> setRate(double rate) async {}
 }
 
 /// A play that stays open until [stop] or [complete].
@@ -158,4 +167,7 @@ class HangingSpeechService implements SpeechService {
     stopCount++;
     complete(SpeechPlaybackResult.interrupted);
   }
+
+  @override
+  Future<void> setRate(double rate) async {}
 }

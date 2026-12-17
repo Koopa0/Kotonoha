@@ -1,28 +1,43 @@
 // Copyright (c) 2026 Koopa
 // SPDX-License-Identifier: MIT
 
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:kotonoha/data/repositories/settings_repository.dart';
+import 'package:kotonoha/domain/models/app_settings.dart';
+import 'package:kotonoha/ui/shell/app_shell.dart';
+import 'package:kotonoha/ui/theme/kotonoha_theme.dart';
+import 'package:kotonoha/ui/widgets/washi_scaffold.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import 'package:kotonoha/ui/core/app_strings.dart';
-import 'package:kotonoha/ui/core/theme/app_theme.dart';
-import 'package:kotonoha/ui/core/widgets/persistence_banner.dart';
-import 'package:kotonoha/ui/core/widgets/washi_background.dart';
-import 'package:kotonoha/ui/home/home_screen.dart';
+/// Root widget for Kotonoha with MD3 light/dark editorial themes.
+class KotonohaApp extends StatelessWidget {
+  const KotonohaApp({super.key, this.clock});
 
-class KanaLoopApp extends StatelessWidget {
-  const KanaLoopApp({super.key});
-
-  // Traditional Chinese (Taiwan). The interface is single-language by design.
   static const Locale _locale = Locale('zh', 'TW');
+
+  final DateTime Function()? clock;
 
   @override
   Widget build(BuildContext context) {
+    final settingsRepo = context.watch<SettingsRepository>();
+    final preset = settingsRepo.settings.palette;
+    final themeMode = switch (settingsRepo.settings.theme) {
+      AppThemePreference.system => ThemeMode.system,
+      AppThemePreference.light => ThemeMode.light,
+      AppThemePreference.dark => ThemeMode.dark,
+    };
+
     return MaterialApp(
-      title: AppStrings.appTitle,
+      title: '言の葉',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: KotonohaTheme.light(preset: preset),
+      darkTheme: KotonohaTheme.dark(preset: preset),
+      themeMode: themeMode,
       locale: _locale,
       supportedLocales: const [_locale],
       localizationsDelegates: const [
@@ -30,21 +45,14 @@ class KanaLoopApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      // Every screen sits on the washi paper (scaffolds are transparent in the
-      // theme, so this single backdrop shows through under all of them). The
-      // persistence banner sits above the navigator, so the one calm progress-
-      // save notice survives route changes.
-      // The root system-bar style, above the navigator: a route with an
-      // AppBar annotates its own (the same one), and popping back to a page
-      // without one — the home — falls back here instead of keeping the
-      // previous route's icons.
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: AppTheme.systemOverlay,
-        child: WashiBackground(
-          child: PersistenceBanner(child: child ?? const SizedBox.shrink()),
-        ),
-      ),
-      home: const HomeScreen(),
+      builder: (context, child) {
+        final brightness = Theme.of(context).brightness;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: KotonohaTheme.overlayFor(brightness),
+          child: WashiBackdrop(child: child ?? const SizedBox.shrink()),
+        );
+      },
+      home: AppShell(clock: clock),
     );
   }
 }

@@ -5,49 +5,44 @@ English | [繁體中文](README.zh-TW.md) | [日本語](README.JP.md)
 [![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-A Japanese learning app for Traditional Chinese readers. Practice kana,
-words, short sentences, listening, and kanji readings in context.
+An offline-first Japanese active-learning app for Traditional Chinese learners, aligned with *Minna no Nihongo* and core JLPT N5–N4 grammar across **29 units (J1–J4)**, **127 grammar points**, **358 curated drills**, and a **149-entry conjugation lexicon**.
 
-## What you can practice
+## Study Flow & Features
 
-- **Kana.** Learn hiragana and katakana a row at a time, compare similar
-  characters, and move from multiple choice to recalling readings without hints.
-- **Words and sentences.** Learn vocabulary by ear, assemble its kana,
-  and see its everyday Japanese spelling alongside the reading and Chinese meaning
-  on reveal (空港 / くうこう / 機場).
-  Short kana phrases also reveal their everyday spelling (えきはどこ → 駅はどこ).
-  Practice sentences with word substitutions, then check their reading and meaning.
-- **Listening.** Hear familiar station phrases before revealing the text,
-  then listen again.
-- **Travel.** Practice airport and onward transport, clothes shopping, shrines
-  and castles, and park queues. Choose one or two travel focuses to guide your next practice.
-- **Kanji readings.** Learn and recall readings within words and sentences,
-  including 空港, 飛行機 and 荷物 in travel contexts.
-- **Progress.** See which material you have practiced and save or restore
-  kana, kanji, and word progress through a file. Answer history is not included.
-
-Progress stays on your device. No account or ads. Japanese pronunciation uses
-your device's installed voices; offline playback depends on the voice available.
+- **Study First, Zero Exam Pressure.** Every unit begins with swipeable **Lesson Learn Cards** covering core sentence patterns, intuitive nuance notes, two furigana-annotated examples with audio, common-mistake warnings for Mandarin speakers, and an embedded **Interactive Conjugation Lab** on conjugation units—followed by a gentle **5-question warm-up**.
+- **29 Units Across J1–J4 (Zero Hard Locks).**
+  - **J1 (N5 L01–L05)**: Noun sentences, `こ・そ・あ` demonstratives, time expressions, `ます` form, movement particles.
+  - **J2 (N5 L06–L10)**: Transitive `を`, action location `で`, giving/receiving, `い`/`な` adjectives, preferences, abilities, and existence (`います`/`あります`).
+  - **J3 (N5 L11–L20)**: Counters, comparisons, desires (`たい`/`ほしい`), `て`-form, `ない`-form, dictionary form, `た`-form, and plain style.
+  - **J4 (N5 L21–L25 + N4 Core)**: Quotation (`と思う`/`と言う`), noun modification, conditionals (`と`/`たら`/`ば`/`なら`), potential, volitional, passive, causative, auxiliary verbs, and keigo.
+  - Mark any lesson as *Unstudied / Studying / Completed* freely to shape your daily review scope, or use the **Course Search** bar to jump directly to any unit, grammar card, or live verb conjugation table.
+- **5 Active-Output Drill Modes.** Particle distinction, live verb/adjective conjugation (toggleable between one-hand tap and Japanese keyboard typing), word-tile sentence building, tap-to-fix error debugging, and listening comprehension with on-device Japanese TTS (`1.0x` / `0.75x`).
+- **Material 3 Craft Themes & Readable Furigana.** Three Japanese craft palettes (**Celadon**, **Kyoto Aizome**, **Akane Vermilion**) in both Light and Dark modes, baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`), and stem-vs-inflection color highlighting.
+- **100% Offline & Local Backup.** No account, no telemetry, no ads. Progress lives on-device with single-file JSON export/import protected by SHA-256 verification.
 
 ## Screenshots
 
-The app interface uses Traditional Chinese and Japanese. These screenshots
-show sample progress.
+The interface is written in Traditional Chinese and Japanese, captured on Android (Pixel 7):
 
 <p align="center">
-  <a href="screenshots/01-home.png"><img src="screenshots/01-home.png" width="240" alt="Home: sample kana progress"></a>
-  <a href="screenshots/02-listening.png"><img src="screenshots/02-listening.png" width="240" alt="Listening: hear the phrase before revealing its text"></a>
-</p>
-<p align="center">
-  <a href="screenshots/03-kanji.png"><img src="screenshots/03-kanji.png" width="240" alt="Kanji: learn a reading in a sentence"></a>
-  <a href="screenshots/04-progress.png"><img src="screenshots/04-progress.png" width="240" alt="Progress: practiced material and learning status"></a>
+  <a href="screenshots/01-today.png"><img src="screenshots/01-today.png" width="220" alt="Today: calm study-first home screen"></a>
+  <a href="screenshots/02-learn.png"><img src="screenshots/02-learn.png" width="220" alt="Lesson Learn Card: grammar nuance, furigana examples, and common pitfalls"></a>
+  <a href="screenshots/03-drill.png"><img src="screenshots/03-drill.png" width="220" alt="Active Drill: particle, conjugation, sentence builder, and error debugging"></a>
+  <a href="screenshots/04-course.png"><img src="screenshots/04-course.png" width="220" alt="Course Roadmap: J1–J4 units and live SearchAnchor"></a>
 </p>
 
-## Status
+## Development & Verification
 
-Under development for Android and iOS. Phone installation and audio validation
-are still in progress. Report problems or suggest improvements in
-[Issues](https://github.com/Koopa0/Kotonoha/issues).
+Requires Flutter `>=3.50.0` (Dart `>=3.14.0`):
+
+```bash
+flutter pub get
+bash tool/check_license_headers.sh
+dart format --output=none --set-exit-if-changed .
+flutter analyze --fatal-infos --fatal-warnings
+flutter test
+flutter build apk --release
+```
 
 ## License
 
