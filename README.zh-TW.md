@@ -5,7 +5,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-離線優先的繁體中文日語主動學習 App，對齊《大家的日本語》與 JLPT N5–N4 核心課綱，收錄 **J1–J4 共 29 個單元**、**127 個文法重點**、**367 道實戰題組**與 **149 個動詞／形容詞活用詞庫**。
+離線優先的繁體中文日語主動學習 App，對齊《大家的日本語》與 JLPT N5–N4 核心課綱，收錄 **J1–J4 共 29 個單元**、**127 個文法重點**、**375 道實戰題組**與 **149 個動詞／形容詞活用詞庫**。
 
 | 今日首頁（手機） | 預習學習卡 | 主動輸出練習 | 課程路線 |
 | :---: | :---: | :---: | :---: |
@@ -59,7 +59,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
-flutter build web --wasm --release
+flutter build web --wasm --web-content-hash --release
 flutter build macos --release
 ```
 

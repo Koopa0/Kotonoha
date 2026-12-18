@@ -5,7 +5,7 @@ English | [繁體中文](README.zh-TW.md) | [日本語](README.JP.md)
 [![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-An offline-first Japanese active-learning app for Traditional Chinese learners, aligned with *Minna no Nihongo* and core JLPT N5–N4 grammar across **29 units (J1–J4)**, **127 grammar points**, **367 drills**, and a **149-entry conjugation lexicon**.
+An offline-first Japanese active-learning app for Traditional Chinese learners, aligned with *Minna no Nihongo* and core JLPT N5–N4 grammar across **29 units (J1–J4)**, **127 grammar points**, **375 drills**, and a **149-entry conjugation lexicon**.
 
 | Today (Mobile) | Lesson Card | Active Drill | Course Roadmap |
 | :---: | :---: | :---: | :---: |
@@ -59,7 +59,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
-flutter build web --wasm --release
+flutter build web --wasm --web-content-hash --release
 flutter build macos --release
 ```
 

@@ -294,13 +294,15 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Web release build (Wasm + JS fallback)
+      - name: Web release build (Wasm + JS fallback + content hash)
         run: |
-          flutter build web --wasm --release
+          flutter build web --wasm --web-content-hash --release
           test -f build/web/index.html
-          test -f build/web/main.dart.wasm
-          test -f build/web/main.dart.js
-          echo "web_bundle=build/web (wasm+js)" | tee -a build/ci/context.txt
+          test -f build/web/flutter_bootstrap.js
+          test -f build/web/precache_manifest.json
+          compgen -G 'build/web/main.dart.*.wasm' >/dev/null
+          compgen -G 'build/web/main.dart.*.js' >/dev/null
+          echo "web_bundle=build/web (wasm+js+content-hash)" | tee -a build/ci/context.txt
 
       - name: Retain Web build context
         if: always()

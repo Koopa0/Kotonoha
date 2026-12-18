@@ -20,6 +20,7 @@ class SnapshotSafStore private constructor(
     private val write: (openStream: () -> OutputStream?, bytes: ByteArray) -> String,
     private val postToMain: (Runnable) -> Unit,
     private val ioExecutor: Executor,
+    private val ownsExecutor: Boolean = false,
 ) : MethodChannel.MethodCallHandler {
     private var pendingResult: SnapshotSafReply? = null
     private var pendingBytes: ByteArray? = null
@@ -102,6 +103,13 @@ class SnapshotSafStore private constructor(
         return true
     }
 
+    fun release() {
+        clearPending()
+        if (ownsExecutor && ioExecutor is java.util.concurrent.ExecutorService) {
+            ioExecutor.shutdown()
+        }
+    }
+
     private fun clearPending() {
         pendingResult = null
         pendingBytes = null
@@ -130,10 +138,11 @@ class SnapshotSafStore private constructor(
                     @Suppress("DEPRECATION")
                     activity.startActivityForResult(intent, code)
                 },
-                openStream = { uri -> activity.contentResolver.openOutputStream(uri) },
+                openStream = { uri -> activity.contentResolver.openOutputStream(uri, "wt") },
                 write = SnapshotSafWrite::write,
                 postToMain = { runnable -> Handler(Looper.getMainLooper()).post(runnable) },
                 ioExecutor = Executors.newSingleThreadExecutor(),
+                ownsExecutor = true,
             )
 
         internal fun forTest(

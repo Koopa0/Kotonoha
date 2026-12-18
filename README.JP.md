@@ -5,7 +5,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-繁体字中国語話者向けのオフライン優先・能動アウトプット型日本語学習アプリです。『みんなの日本語』および JLPT N5–N4 の重要文法に沿った **全 29 課（J1–J4）**・**127 文法項目**・**367 問の演習**・**149 語の活用語彙**を収録しています。
+繁体字中国語話者向けのオフライン優先・能動アウトプット型日本語学習アプリです。『みんなの日本語』および JLPT N5–N4 の重要文法に沿った **全 29 課（J1–J4）**・**127 文法項目**・**375 問の演習**・**149 語の活用語彙**を収録しています。
 
 | 今日（モバイル） | 学習カード | 演習画面 | コース一覧 |
 | :---: | :---: | :---: | :---: |
@@ -59,7 +59,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
-flutter build web --wasm --release
+flutter build web --wasm --web-content-hash --release
 flutter build macos --release
 ```
 
