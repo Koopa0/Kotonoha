@@ -1,15 +1,15 @@
 # Screenshots
 
-README files showcase both **Mobile** (`1080 × 2212` app-only framed captures from Android Pixel 7 in Warm Washi Light) and **Desktop & Web Studio** (`1280 × 800` captures from Flutter Web Wasm / macOS layout in Warm Sumi Dark).
+All seven README screenshots are captured in a single unified **Celadon Washi Light (青磁和紙)** palette with matching rounded framing and a subtle warm hairline border so both **Mobile** (`491 × 1024`) and **Desktop & Web Studio** (`1024 × 640`) showcase one consistent visual identity across Light and Dark GitHub themes.
 
 ## Mobile (Android / iOS)
 
 | File | Screen |
 | --- | --- |
-| `01-today.png` | 今日 — study-first home, learn & warm-up CTAs |
+| `01-today.png` | 今日 — 4-pillar mobile home, live Japanese example, study & warm-up CTAs |
 | `02-learn.png` | 預習學習卡 — example-first grammar card, furigana audio, Taiwan-learner tips |
-| `03-drill.png` | 主動練習 — two-zone thumb dock, baseline-aligned furigana, instant feedback |
-| `04-course.png` | 課程路線 — J1–J4 29 units with offline reverse search |
+| `03-drill.png` | 主動練習 — two-zone thumb dock, baseline-aligned furigana, Quiet/Audio toggle |
+| `04-course.png` | 課程路線 — J1–J4 29 units with read-only status badges and offline reverse search |
 
 ## Desktop & Web Studio (macOS / Web Wasm)
 
