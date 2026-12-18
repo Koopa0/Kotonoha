@@ -19,6 +19,10 @@ import 'package:kotonoha/ui/course/unit_detail_sheet.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
 import 'package:kotonoha/ui/drill/session_summary_screen.dart';
 import 'package:kotonoha/ui/learn/lesson_learn_screen.dart';
+import 'package:kotonoha/ui/navigation/kotonoha_location.dart';
+import 'package:kotonoha/ui/practice/particle_space_lab_screen.dart';
+import 'package:kotonoha/ui/practice/practice_screen.dart';
+import 'package:kotonoha/ui/practice/time_date_lab_screen.dart';
 import 'package:kotonoha/ui/theme/kotonoha_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -177,7 +181,7 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('言の葉'), findsOneWidget);
       expect(find.text('快速練習'), findsOneWidget);
-      expect(find.text('鍵盤快捷鍵'), findsOneWidget);
+      expect(find.text('搜尋・反查'), findsOneWidget);
 
       await tester.tap(find.text('課程'));
       await tester.pumpAndSettle();
@@ -185,31 +189,90 @@ void main() {
       // Master-Detail split inspector is embedded live on desktop widths.
       expect(find.byType(UnitDetailContent), findsOneWidget);
 
-      // Select 專練 segment, then resize across the 840px breakpoint and verify
-      // CourseScreen state is preserved without remounting.
-      await tester.tap(find.text('專練'));
+      // Navigate to Practice tab, then resize across the 840px breakpoint and
+      // verify active tab and state stay intact without remounting.
+      await tester.tap(find.text('練習'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('跨課對照專練'), findsOneWidget);
+      expect(find.byType(PracticeScreen), findsOneWidget);
+      expect(find.text('跨課混淆專練'), findsOneWidget);
 
       tester.view.physicalSize = const Size(412, 915);
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(find.textContaining('跨課對照專練'), findsOneWidget);
+      expect(find.text('跨課混淆專練'), findsOneWidget);
 
       tester.view.physicalSize = const Size(1280, 800);
       await tester.pumpAndSettle();
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.textContaining('跨課對照專練'), findsOneWidget);
+      expect(find.text('跨課混淆專練'), findsOneWidget);
 
-      await tester.tap(find.text('進度'));
+      // Open global Settings directly from the sidebar (1 click from any tab!).
+      await tester.tap(find.text('設定').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('設定'));
-      await tester.pumpAndSettle();
-      // Desktop modals open as centered Dialog instead of bottom sheet.
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('偏好設定與備份'), findsOneWidget);
     },
   );
+
+  test('KotonohaLocation parses and serializes Web hash routes', () {
+    expect(
+      KotonohaLocation.fromUri(Uri.parse('/')),
+      const KotonohaLocation.today(),
+    );
+    expect(
+      KotonohaLocation.fromUri(Uri.parse('/course/l14')),
+      const KotonohaLocation(tab: AppTab.course, courseUnitCode: 'L14'),
+    );
+    expect(
+      const KotonohaLocation(
+        tab: AppTab.course,
+        courseUnitCode: 'L14',
+      ).toUri().path,
+      '/course/L14',
+    );
+    expect(
+      KotonohaLocation.fromUri(Uri.parse('/practice')).tab,
+      AppTab.practice,
+    );
+    expect(
+      KotonohaLocation.fromUri(Uri.parse('/progress')).tab,
+      AppTab.progress,
+    );
+  });
+
+  testWidgets('P2 interactive ParticleSpaceLab and TimeDateLab work offline', (
+    tester,
+  ) async {
+    await _setSurfaceSize(tester, const Size(1280, 800));
+    final speech = _RecordingSpeechService();
+
+    // 1. Spatial particle lab (に・で・へ・と)
+    await tester.pumpWidget(
+      await _wrapScreen(child: const ParticleSpaceLabScreen(), speech: speech),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('に・で・へ・と 空間情境圖解'), findsOneWidget);
+    await tester.tap(find.text('遮住助詞測驗'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('で'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('答對了'), findsOneWidget);
+
+    // 2. Clock & Calendar sound-change lab
+    await tester.pumpWidget(
+      await _wrapScreen(child: const TimeDateLabScreen(), speech: speech),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('時鐘與月曆音變互動盤'), findsOneWidget);
+    expect(find.textContaining('よじ'), findsOneWidget);
+    await tester.tap(find.text('L05 · 月曆特殊日期'));
+    await tester.pumpAndSettle();
+    expect(find.text('よっか'), findsOneWidget);
+    await tester.tap(find.text('8'));
+    await tester.pumpAndSettle();
+    expect(find.text('ようか'), findsOneWidget);
+    expect(speech.spoken, contains('ようか'));
+  });
 
   testWidgets('AppShell keeps bottom NavigationBar on compact mobile widths', (
     tester,

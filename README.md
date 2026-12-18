@@ -19,7 +19,7 @@ An offline-first Japanese active-learning app for Traditional Chinese learners, 
 - **Two-zone one-handed drill stage (6 modes + Quiet Mode)** — Prompts float cleanly in the upper visual stage while choices, typing, and feedback sit in the lower thumb zone. Covers particle distinction, contextual dual-slot (particle + verb form), live conjugation (tap, Japanese keyboard, or Romaji preview), word-tile sentence building, tap-to-fix debugging, and speak-before-reveal listening (`1.0x` / `0.75x`) with a **Commute Quiet Mode**.
 - **29 units + dedicated contrast packs (`專練`)** — Jump freely across J1–J4, switch to the **`專練`** segment for **6 cross-unit contrast packs** (`は/が/も/の`, `と/ば/たら/なら`, passive/causative, etc.), or search with **offline reverse deconjugation** (`食べなかった`, `待たされました`, or Romaji).
 - **Warm Japanese craft themes** — **Celadon**, **Kyoto Aizome**, and **Akane Vermilion** in Light and Dark modes with soft komorebi warmth, zero guilt-inducing notification badges, baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`), and stem-vs-inflection highlighting.
-- **100% offline across Mobile, Web & macOS** — Adaptive `NavigationRail` and keyboard shortcuts (`←`/`→`/`Space` on cards, `1`–`4`/`Enter`/`R` in drills) on desktop/web, alongside Android and iOS. No account, no telemetry, no ads; progress stays on-device with single-file JSON export/import verified by SHA-256.
+- **4-pillar offline workspace across Mobile, macOS & Web (Wasm)** — Clean **Today / Course / Practice / Progress** navigation with global Settings (`⌘,`), `⌘K` offline search & reverse deconjugation, Web hash URLs (`/#/course/L14`), interactive **に/で/へ/と Spatial Lab** & **Clock/Calendar Sound-Change Lab**, and `SelectionArea` copy support. No account, no telemetry, no ads; progress stays on-device with single-file JSON export/import verified by SHA-256.
 
 <details>
 <summary><strong>Curriculum coverage (J1–J4 · 29 units)</strong></summary>
@@ -55,7 +55,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
-flutter build web --release
+flutter build web --wasm --release
 flutter build macos --release
 ```
 

@@ -523,7 +523,7 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                       },
                       itemBuilder: (_, i) => SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
-                        child: pages[i],
+                        child: SelectionArea(child: pages[i]),
                       ),
                     ),
                   ),

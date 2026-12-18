@@ -23,7 +23,7 @@ enum DrillKind {
   dualSlot;
 
   String get labelZh => switch (this) {
-    DrillKind.particle => '助詞辨析',
+    DrillKind.particle => '選擇題',
     DrillKind.conjugation => '即時活用',
     DrillKind.buildSentence => '語序組句',
     DrillKind.errorDebug => '誤用除錯',

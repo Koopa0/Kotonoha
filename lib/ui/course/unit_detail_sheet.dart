@@ -139,63 +139,87 @@ class UnitDetailContent extends StatelessWidget {
                   ),
                 ],
                 selected: {status},
-                onSelectionChanged: (sel) => unawaited(
-                  progressRepo.setUnitStatus(
-                    unit.id,
-                    sel.first,
-                    DateTime.now(),
-                  ),
-                ),
+                onSelectionChanged: (sel) {
+                  final previous = status;
+                  final next = sel.first;
+                  unawaited(
+                    progressRepo.setUnitStatus(unit.id, next, DateTime.now()),
+                  );
+                  final label = switch (next) {
+                    UnitStatus.unstudied => '還沒學',
+                    UnitStatus.studying => '學習中（已設為首頁焦點）',
+                    UnitStatus.completed => '學過了',
+                  };
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: Text('${unit.code} 已更新為「$label」'),
+                        action: SnackBarAction(
+                          label: '復原',
+                          onPressed: () => unawaited(
+                            progressRepo.setUnitStatus(
+                              unit.id,
+                              previous,
+                              DateTime.now(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                },
               ),
               const SizedBox(height: 18),
               const _SectionLabel(label: '核心句型骨架'),
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: palette.hairline),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      unit.skeleton.summaryZh,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurface,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final f in unit.skeleton.formulas)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '• ',
-                              style: TextStyle(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                f,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onSurface,
-                                ),
-                              ),
-                            ),
-                          ],
+              SelectionArea(
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: palette.hairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        unit.skeleton.summaryZh,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: scheme.onSurface,
+                          height: 1.5,
                         ),
                       ),
-                  ],
+                      const SizedBox(height: 10),
+                      for (final f in unit.skeleton.formulas)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '• ',
+                                style: TextStyle(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  f,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
