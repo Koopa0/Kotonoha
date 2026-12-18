@@ -29,6 +29,10 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const ValueKey<String> _tabContentKey = ValueKey<String>(
+    'shell-tab-content',
+  );
+
   int _selectedIndex = 0;
 
   void _selectTab(int index) {
@@ -43,25 +47,19 @@ class _AppShellState extends State<AppShell> {
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= AppShell.wideBreakpoint;
     final extendedRail = width >= AppShell.extendedRailBreakpoint;
+    final settingsRepo = context.watch<SettingsRepository>();
+    final settings = settingsRepo.settings;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final tabStack = IndexedStack(
-      index: _selectedIndex,
-      children: [
-        TodayScreen(onJumpToCourse: () => _selectTab(1), clock: widget.clock),
-        const CourseScreen(),
-        MasteryScreen(clock: widget.clock),
-      ],
-    );
-
-    if (isWide) {
-      final settingsRepo = context.watch<SettingsRepository>();
-      final settings = settingsRepo.settings;
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-
-      return Scaffold(
-        body: SafeArea(
-          child: Row(
-            children: [
+    // Keep a single stable Scaffold > SafeArea > Row > Expanded > IndexedStack
+    // subtree across the 840px breakpoint so tab state and scroll positions
+    // survive window resizing without remounting.
+    return Scaffold(
+      body: SafeArea(
+        bottom: isWide,
+        child: Row(
+          children: [
+            if (isWide) ...[
               NavigationRail(
                 selectedIndex: _selectedIndex,
                 onDestinationSelected: _selectTab,
@@ -147,41 +145,54 @@ class _AppShellState extends State<AppShell> {
                 thickness: 0.8,
                 color: palette.hairline,
               ),
-              Expanded(child: tabStack),
             ],
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      body: SafeArea(bottom: false, child: tabStack),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.hairline, width: 0.8)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: _selectTab,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.wb_sunny_outlined),
-              selectedIcon: Icon(Icons.wb_sunny_rounded),
-              label: '今日',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book_rounded),
-              label: '課程',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.auto_graph_outlined),
-              selectedIcon: Icon(Icons.auto_graph_rounded),
-              label: '進度',
+            Expanded(
+              key: _tabContentKey,
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: [
+                  TodayScreen(
+                    onJumpToCourse: () => _selectTab(1),
+                    clock: widget.clock,
+                  ),
+                  const CourseScreen(),
+                  MasteryScreen(clock: widget.clock),
+                ],
+              ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: isWide
+          ? null
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: palette.hairline, width: 0.8),
+                ),
+              ),
+              child: NavigationBar(
+                selectedIndex: _selectedIndex,
+                onDestinationSelected: _selectTab,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.wb_sunny_outlined),
+                    selectedIcon: Icon(Icons.wb_sunny_rounded),
+                    label: '今日',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.menu_book_outlined),
+                    selectedIcon: Icon(Icons.menu_book_rounded),
+                    label: '課程',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.auto_graph_outlined),
+                    selectedIcon: Icon(Icons.auto_graph_rounded),
+                    label: '進度',
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

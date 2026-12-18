@@ -185,6 +185,22 @@ void main() {
       // Master-Detail split inspector is embedded live on desktop widths.
       expect(find.byType(UnitDetailContent), findsOneWidget);
 
+      // Select 專練 segment, then resize across the 840px breakpoint and verify
+      // CourseScreen state is preserved without remounting.
+      await tester.tap(find.text('專練'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('跨課對照專練'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(412, 915);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.textContaining('跨課對照專練'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.textContaining('跨課對照專練'), findsOneWidget);
+
       await tester.tap(find.text('進度'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('設定'));
