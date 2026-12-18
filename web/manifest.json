@@ -1,0 +1,35 @@
+{
+    "name": "言の葉 · Kotonoha",
+    "short_name": "Kotonoha",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#F5F4EE",
+    "theme_color": "#284B43",
+    "description": "離線優先的繁體中文日語主動學習 App（N5–N4 · J1–J4 29 課）。",
+    "orientation": "any",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

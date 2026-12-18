@@ -72,6 +72,7 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
   late final PageController _pageController;
   late final SpeechService _speech;
   late final StudyProgressRepository _progressRepo;
+  final FocusNode _keyboardFocusNode = FocusNode(debugLabel: 'learn-keyboard');
   int _pageIndex = 0;
   bool _isSpeaking = false;
 
@@ -119,8 +120,66 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
   @override
   void dispose() {
     unawaited(_speech.stop());
+    _keyboardFocusNode.dispose();
     _pageController.dispose();
     super.dispose();
+  }
+
+  bool _isTextFieldFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    return focusContext.widget is EditableText ||
+        focusContext.findAncestorStateOfType<EditableTextState>() != null;
+  }
+
+  String? _primarySpeakTextForPage(int safeIndex, bool hasLab) {
+    if (safeIndex == 0) return widget.unit.titleJp;
+    final gpIndex = safeIndex - 1;
+    if (gpIndex >= 0 && gpIndex < widget.unit.grammarPoints.length) {
+      final gp = widget.unit.grammarPoints[gpIndex];
+      return gp.examples.isNotEmpty ? gp.examples.first.jp : gp.pattern;
+    }
+    final examplesIndex =
+        1 + widget.unit.grammarPoints.length + (hasLab ? 1 : 0);
+    if (safeIndex == examplesIndex &&
+        widget.unit.skeleton.examples.isNotEmpty) {
+      return widget.unit.skeleton.examples.first.jp;
+    }
+    return null;
+  }
+
+  KeyEventResult _handleKeyEvent(
+    KeyEvent event, {
+    required int totalPages,
+    required int safeIndex,
+    required bool hasLab,
+  }) {
+    if (event is! KeyDownEvent || _isTextFieldFocused()) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.pageDown) {
+      _goNext(totalPages);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.pageUp) {
+      _goPrev();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.space) {
+      final text = _primarySpeakTextForPage(safeIndex, hasLab);
+      if (text != null) {
+        unawaited(_speak(text));
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      Navigator.of(context).pop();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Future<void> _speak(String textOrMarkup) async {
@@ -350,139 +409,168 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
 
     final safeIndex = _pageIndex.clamp(0, pages.length - 1);
     final isLast = safeIndex >= pages.length - 1;
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
 
-    return WashiBackdrop(
-      child: Scaffold(
-        body: SafeArea(
-          child: EditorialColumn(
-            child: Column(
-              children: [
-                // Razor-thin top progress ink rule
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    begin: 0,
-                    end: (safeIndex + 1) / pages.length,
-                  ),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 240),
-                  builder: (context, v, _) => LinearProgressIndicator(
-                    value: v,
-                    minHeight: 2.5,
-                    backgroundColor: palette.hairline.withValues(alpha: 0.6),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 16, 4),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close_rounded, size: 21),
-                        tooltip: '離開學習',
-                      ),
-                      Text(
-                        unit.code,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.8,
-                          color: scheme.primary,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Container(
-                          width: 1,
-                          height: 12,
-                          color: palette.hairline,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          unit.titleZh,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => _showCardDirectory(pageTitles, safeIndex),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${safeIndex + 1} / ${pages.length}',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onSurface,
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                Icons.expand_more_rounded,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    itemCount: pages.length,
-                    onPageChanged: (i) {
-                      setState(() => _pageIndex = i);
-                      _recordPage(i, pages.length);
-                    },
-                    itemBuilder: (_, i) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
-                      child: pages[i],
+    return Focus(
+      focusNode: _keyboardFocusNode,
+      autofocus: true,
+      onKeyEvent: (_, event) => _handleKeyEvent(
+        event,
+        totalPages: pages.length,
+        safeIndex: safeIndex,
+        hasLab: labData != null,
+      ),
+      child: WashiBackdrop(
+        child: Scaffold(
+          body: SafeArea(
+            child: EditorialColumn(
+              child: Column(
+                children: [
+                  // Razor-thin top progress ink rule
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(
+                      begin: 0,
+                      end: (safeIndex + 1) / pages.length,
+                    ),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    builder: (context, v, _) => LinearProgressIndicator(
+                      value: v,
+                      minHeight: 2.5,
+                      backgroundColor: palette.hairline.withValues(alpha: 0.6),
                     ),
                   ),
-                ),
-                if (!isLast)
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: palette.hairline, width: 0.8),
-                      ),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 6, 16, 4),
                     child: Row(
                       children: [
-                        if (safeIndex > 0) ...[
-                          OutlinedButton(
-                            onPressed: _goPrev,
-                            child: const Text('上一張'),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(Icons.close_rounded, size: 21),
+                          tooltip: '離開學習',
+                        ),
+                        Text(
+                          unit.code,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: scheme.primary,
                           ),
-                          const SizedBox(width: 12),
-                        ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Container(
+                            width: 1,
+                            height: 12,
+                            color: palette.hairline,
+                          ),
+                        ),
                         Expanded(
-                          child: FilledButton(
-                            onPressed: () => _goNext(pages.length),
-                            child: const Text('下一張'),
+                          child: Text(
+                            unit.titleZh,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () =>
+                              _showCardDirectory(pageTitles, safeIndex),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${safeIndex + 1} / ${pages.length}',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 16,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-              ],
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pageController,
+                      itemCount: pages.length,
+                      onPageChanged: (i) {
+                        setState(() => _pageIndex = i);
+                        _recordPage(i, pages.length);
+                      },
+                      itemBuilder: (_, i) => SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
+                        child: pages[i],
+                      ),
+                    ),
+                  ),
+                  if (!isLast)
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: palette.hairline, width: 0.8),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              if (safeIndex > 0) ...[
+                                OutlinedButton(
+                                  onPressed: _goPrev,
+                                  child: const Text('上一張'),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: FilledButton(
+                                  onPressed: () => _goNext(pages.length),
+                                  child: const Text('下一張'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (isWide) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              '← → 翻頁  ·  Space 朗讀  ·  Esc 返回',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurfaceVariant.withValues(
+                                  alpha: 0.72,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

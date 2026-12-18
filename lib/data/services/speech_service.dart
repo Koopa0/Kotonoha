@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Outcome of one playback attempt. A completed [SpeechService.speak] future
@@ -85,10 +86,14 @@ class FlutterTtsSpeechService implements SpeechService {
       final language = await tts.setLanguage('ja-JP');
       await tts.setSpeechRate(0.5); // natural pace
       await tts.setPitch(1.0);
-      try {
-        await tts.awaitSpeakCompletion(true);
-      } catch (_) {
-        // Some engines do not support completion awaiting.
+      // On Web, flutter_tts_web leaves its completion completer unresolved on
+      // onError/cancel; keep awaitSpeakCompletion off so play() never hangs.
+      if (!kIsWeb) {
+        try {
+          await tts.awaitSpeakCompletion(true);
+        } catch (_) {
+          // Some engines do not support completion awaiting.
+        }
       }
       ready = _acceptedLanguage(language);
     } catch (_) {
@@ -215,7 +220,16 @@ class FlutterTtsClient implements TtsClient {
   final FlutterTts _tts;
 
   @override
-  Future<Object?> speak(String text) => _tts.speak(text);
+  Future<Object?> speak(String text) async {
+    if (kIsWeb) {
+      // Browser speechSynthesis voices often load asynchronously after page
+      // init; re-bind ja-JP right before speaking so a Japanese voice is used.
+      try {
+        await _tts.setLanguage('ja-JP');
+      } catch (_) {}
+    }
+    return _tts.speak(text);
+  }
 
   @override
   Future<void> stop() => _tts.stop();
