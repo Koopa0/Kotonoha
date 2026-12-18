@@ -39,6 +39,7 @@ class FilePickerSnapshotPort implements SnapshotFilePort {
     saveWithPicker,
     Future<List<PlatformFile>> Function()? pickWithPicker,
     this._preferAndroidSaf,
+    this._isWeb,
   }) : _android = android ?? AndroidSafSnapshotPort(),
        _saveWithPicker = saveWithPicker ?? defaultSnapshotPickerSave,
        _pickWithPicker = pickWithPicker ?? defaultSnapshotPickerPick;
@@ -51,10 +52,13 @@ class FilePickerSnapshotPort implements SnapshotFilePort {
   _saveWithPicker;
   final Future<List<PlatformFile>> Function() _pickWithPicker;
   final bool? _preferAndroidSaf;
+  final bool? _isWeb;
+
+  bool get _runningOnWeb => _isWeb ?? kIsWeb;
 
   bool get _useAndroidSaf =>
       _preferAndroidSaf ??
-      (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+      (!_runningOnWeb && defaultTargetPlatform == TargetPlatform.android);
 
   @override
   Future<SnapshotSaveOutcome> save({
@@ -69,7 +73,9 @@ class FilePickerSnapshotPort implements SnapshotFilePort {
         fileName: suggestedName,
         bytes: Uint8List.fromList(utf8.encode(contents)),
       );
-      if (uri == null) return SnapshotSaveOutcome.cancelled;
+      // On Web, FilePicker.saveFile triggers a browser download and returns
+      // null by design (no file path is exposed to JS).
+      if (uri == null && !_runningOnWeb) return SnapshotSaveOutcome.cancelled;
       return SnapshotSaveOutcome.saved;
     } catch (_) {
       return SnapshotSaveOutcome.failed;

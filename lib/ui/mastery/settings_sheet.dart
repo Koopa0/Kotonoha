@@ -7,6 +7,7 @@ import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/ui/mastery/mastery_viewmodel.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
+import 'package:kotonoha/ui/widgets/adaptive_modal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -20,9 +21,10 @@ class SettingsSheet extends StatelessWidget {
     BuildContext context, {
     required MasteryViewModel masteryVm,
   }) {
-    return showModalBottomSheet<void>(
+    return showAdaptiveModal<void>(
       context: context,
-      isScrollControlled: true,
+      maxWidth: 560,
+      maxHeight: 740,
       builder: (_) => SettingsSheet(masteryVm: masteryVm),
     );
   }
@@ -105,12 +107,7 @@ class SettingsSheet extends StatelessWidget {
     final settingsRepo = context.watch<SettingsRepository>();
     final s = settingsRepo.settings;
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.78,
-      maxChildSize: 0.92,
-      minChildSize: 0.5,
-      snap: true,
+    return AdaptiveSheetContainer(
       snapSizes: const [0.62, 0.78, 0.92],
       builder: (context, scrollController) {
         return SafeArea(

@@ -10,17 +10,19 @@ import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/use_cases/conjugation_sprint_composer.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
+import 'package:kotonoha/ui/widgets/adaptive_modal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Bottom sheet to launch a rapid conjugation sprint (auto-scope or custom).
+/// Bottom sheet / desktop dialog to launch a rapid conjugation sprint.
 class SprintSetupSheet extends StatefulWidget {
   const SprintSetupSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
+    return showAdaptiveModal<void>(
       context: context,
-      isScrollControlled: true,
+      maxWidth: 560,
+      maxHeight: 680,
       builder: (_) => const SprintSetupSheet(),
     );
   }
@@ -73,12 +75,9 @@ class _SprintSetupSheetState extends State<SprintSetupSheet> {
     final matchingPairs = _matchingPairCount(curriculum, progressRepo);
     final effectiveCount = math.min(_count, matchingPairs);
 
-    return DraggableScrollableSheet(
-      expand: false,
+    return AdaptiveSheetContainer(
       initialChildSize: 0.72,
       maxChildSize: 0.9,
-      minChildSize: 0.5,
-      snap: true,
       snapSizes: const [0.6, 0.72, 0.9],
       builder: (context, scrollController) {
         final palette = KotonohaPalette.of(context);

@@ -273,3 +273,83 @@ jobs:
           path: build/ci/
           if-no-files-found: error
           retention-days: 14
+
+  web-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Record SHA and platform
+        run: bash tool/ci_record_context.sh
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Web release build
+        run: |
+          flutter build web --release
+          test -f build/web/index.html
+          test -f build/web/main.dart.js
+          echo "web_bundle=build/web" | tee -a build/ci/context.txt
+
+      - name: Retain Web build context
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: web-build-${{ github.sha }}
+          path: build/ci/
+          if-no-files-found: error
+          retention-days: 14
+
+  macos-build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Record SHA and platform
+        run: bash tool/ci_record_context.sh
+
+      - name: Require Xcode
+        run: |
+          if ! command -v xcodebuild >/dev/null 2>&1; then
+            echo "BLOCKED: xcodebuild missing on macos-15; macOS release build cannot run" >&2
+            exit 1
+          fi
+          xcodebuild -version | tee -a build/ci/context.txt
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: macOS release build
+        run: |
+          flutter build macos --release
+          app=build/macos/Build/Products/Release/Kotonoha.app
+          test -d "$app"
+          echo "macos_app=$app" | tee -a build/ci/context.txt
+
+      - name: Retain macOS build context
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-build-${{ github.sha }}
+          path: build/ci/
+          if-no-files-found: error
+          retention-days: 14

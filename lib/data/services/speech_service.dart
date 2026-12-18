@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Outcome of one playback attempt. A completed [SpeechService.speak] future
@@ -85,10 +86,14 @@ class FlutterTtsSpeechService implements SpeechService {
       final language = await tts.setLanguage('ja-JP');
       await tts.setSpeechRate(0.5); // natural pace
       await tts.setPitch(1.0);
-      try {
-        await tts.awaitSpeakCompletion(true);
-      } catch (_) {
-        // Some engines do not support completion awaiting.
+      // On Web, flutter_tts_web leaves its completion completer unresolved on
+      // onError/cancel; keep awaitSpeakCompletion off so play() never hangs.
+      if (!kIsWeb) {
+        try {
+          await tts.awaitSpeakCompletion(true);
+        } catch (_) {
+          // Some engines do not support completion awaiting.
+        }
       }
       ready = _acceptedLanguage(language);
     } catch (_) {
@@ -210,15 +215,71 @@ class FlutterTtsSpeechService implements SpeechService {
 
 /// flutter_tts adapter. UI must not import flutter_tts directly.
 class FlutterTtsClient implements TtsClient {
-  FlutterTtsClient(this._tts);
+  FlutterTtsClient(this._tts, {this._isWeb = kIsWeb}) {
+    if (_isWeb) {
+      // On Web, awaitSpeakCompletion(true) can hang forever on utterance
+      // errors; instead, resolve each utterance explicitly from Web Speech
+      // completion, error, and cancel callbacks.
+      _tts.setCompletionHandler(() => _finishWebPlayback(1));
+      _tts.setErrorHandler((_) => _finishWebPlayback(0));
+      _tts.setCancelHandler(() => _finishWebPlayback(0));
+    }
+  }
 
   final FlutterTts _tts;
+  final bool _isWeb;
+  Completer<Object?>? _webPlayback;
+
+  void _finishWebPlayback(Object? outcome) {
+    final pending = _webPlayback;
+    _webPlayback = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(outcome);
+    }
+  }
 
   @override
-  Future<Object?> speak(String text) => _tts.speak(text);
+  Future<Object?> speak(String text) async {
+    if (!_isWeb) {
+      return _tts.speak(text);
+    }
+    _finishWebPlayback(0);
+    // Browser speechSynthesis voices often load asynchronously after page
+    // init; re-bind ja-JP right before speaking so a Japanese voice is used.
+    try {
+      await _tts.setLanguage('ja-JP');
+    } catch (_) {}
+
+    final playback = Completer<Object?>();
+    _webPlayback = playback;
+    try {
+      final immediate = await _tts.speak(text);
+      if (immediate == 0 || immediate == false) {
+        _finishWebPlayback(0);
+        return 0;
+      }
+      return await playback.future.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () {
+          if (identical(_webPlayback, playback)) {
+            _webPlayback = null;
+          }
+          return 0;
+        },
+      );
+    } catch (_) {
+      _finishWebPlayback(0);
+      return 0;
+    }
+  }
 
   @override
-  Future<void> stop() => _tts.stop();
+  Future<void> stop() async {
+    if (_isWeb) {
+      _finishWebPlayback(0);
+    }
+    await _tts.stop();
+  }
 
   @override
   Future<void> setSpeechRate(double rate) => _tts.setSpeechRate(rate);

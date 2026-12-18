@@ -97,6 +97,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
+    final isStudio = MediaQuery.sizeOf(context).width >= 900;
 
     return ListenableBuilder(
       listenable: _vm,
@@ -105,35 +106,184 @@ class _TodayScreenState extends State<TodayScreen> {
         final focus = s.focusUnit;
         final useMicroDefault = s.dailyGoal <= 3;
 
+        final greeting = _EditorialGreeting(
+          greetingJp: s.greetingJp,
+          greetingZh: s.greetingZh,
+          weeklyActivity: s.weeklyActivity,
+          answeredToday: s.answeredToday,
+          dailyGoal: s.dailyGoal,
+          quietMode: s.quietMode,
+        );
+
+        final focusSheet = focus != null
+            ? _FocusLessonSheet(
+                unit: focus,
+                savedCardIndex: s.focusSavedCardIndex,
+                useMicroDefault: useMicroDefault,
+                onChangeUnit: widget.onJumpToCourse,
+                onOpenLearn: () => _openLearn(focus),
+                onPrimaryDrill: () => useMicroDefault
+                    ? _startMicroPractice(focus)
+                    : _startWarmup(focus),
+                onMicroDrill: () => _startMicroPractice(focus),
+              )
+            : null;
+
+        final recallCue = switch ((s.topPitfall, s.unresolvedMistakeCount)) {
+          (final pitfall?, _) => _QuietCueStrip(
+            eyebrow: '常混淆回顧',
+            title: pitfall.labelZh,
+            trailing: '練 3 題',
+            accentColor: palette.warningTone,
+            onTap: () => _startPitfall(pitfall),
+          ),
+          (null, final count) when count > 0 => _QuietCueStrip(
+            eyebrow: '上次猶豫的句子',
+            title: '有 $count 句可以回來再看一次',
+            trailing: '溫習',
+            accentColor: scheme.primary,
+            onTap: _startMistakes,
+          ),
+          _ => null,
+        };
+
+        if (isStudio) {
+          return EditorialColumn(
+            maxWidth: 1120,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(36, 26, 36, 40),
+              children: [
+                greeting,
+                if (s.hasSaveError) ...[
+                  const SizedBox(height: 16),
+                  _SaveErrorBanner(onRetry: () => unawaited(_vm.retrySave())),
+                ],
+                const SizedBox(height: 22),
+                Divider(color: palette.hairline, height: 1),
+                const SizedBox(height: 26),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 7,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ?focusSheet,
+                          if (s.carouselUnits.isNotEmpty) ...[
+                            const SizedBox(height: 28),
+                            Row(
+                              children: [
+                                Text(
+                                  s.studyingUnits.length > 1
+                                      ? '其他學習中與後續課別'
+                                      : '接下來',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const Spacer(),
+                                InkWell(
+                                  onTap: widget.onJumpToCourse,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      '全部 29 課 →',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            LayoutBuilder(
+                              builder: (context, box) {
+                                final cardWidth = (box.maxWidth - 12) / 2;
+                                return Wrap(
+                                  spacing: 12,
+                                  runSpacing: 12,
+                                  children: [
+                                    for (final unit in s.carouselUnits.take(4))
+                                      SizedBox(
+                                        width: cardWidth,
+                                        height: 126,
+                                        child: _UpcomingLessonCard(
+                                          unit: unit,
+                                          isStudying: s.studyingUnits.any(
+                                            (u) => u.id == unit.id,
+                                          ),
+                                          width: null,
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            unawaited(
+                                              UnitDetailSheet.show(
+                                                context,
+                                                unit: unit,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 28),
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _DesktopPracticePanel(
+                            activeUnitCount: s.activeUnitCount,
+                            onLightReview: _startLightReview,
+                            onConjugationSprint: () {
+                              HapticFeedback.selectionClick();
+                              unawaited(SprintSetupSheet.show(context));
+                            },
+                          ),
+                          if (recallCue != null) ...[
+                            const SizedBox(height: 16),
+                            recallCue,
+                          ],
+                          const SizedBox(height: 16),
+                          const _DesktopShortcutsCard(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
         return EditorialColumn(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(22, 18, 22, 36),
             children: [
-              _EditorialGreeting(
-                greetingJp: s.greetingJp,
-                greetingZh: s.greetingZh,
-                weeklyActivity: s.weeklyActivity,
-                answeredToday: s.answeredToday,
-                dailyGoal: s.dailyGoal,
-                quietMode: s.quietMode,
-              ),
+              greeting,
               if (s.hasSaveError) ...[
                 const SizedBox(height: 14),
                 _SaveErrorBanner(onRetry: () => unawaited(_vm.retrySave())),
               ],
               const SizedBox(height: 24),
-              if (focus != null)
-                _FocusLessonSheet(
-                  unit: focus,
-                  savedCardIndex: s.focusSavedCardIndex,
-                  useMicroDefault: useMicroDefault,
-                  onChangeUnit: widget.onJumpToCourse,
-                  onOpenLearn: () => _openLearn(focus),
-                  onPrimaryDrill: () => useMicroDefault
-                      ? _startMicroPractice(focus)
-                      : _startWarmup(focus),
-                  onMicroDrill: () => _startMicroPractice(focus),
-                ),
+              ?focusSheet,
               const SizedBox(height: 16),
               _SplitPracticeBar(
                 activeUnitCount: s.activeUnitCount,
@@ -143,26 +293,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   unawaited(SprintSetupSheet.show(context));
                 },
               ),
-              // Surface at most ONE gentle recall cue to keep the home serene.
-              if (s.topPitfall case final pitfall?) ...[
-                const SizedBox(height: 16),
-                _QuietCueStrip(
-                  eyebrow: '常混淆回顧',
-                  title: pitfall.labelZh,
-                  trailing: '練 3 題',
-                  accentColor: palette.warningTone,
-                  onTap: () => _startPitfall(pitfall),
-                ),
-              ] else if (s.unresolvedMistakeCount > 0) ...[
-                const SizedBox(height: 16),
-                _QuietCueStrip(
-                  eyebrow: '上次猶豫的句子',
-                  title: '有 ${s.unresolvedMistakeCount} 句可以回來再看一次',
-                  trailing: '溫習',
-                  accentColor: scheme.primary,
-                  onTap: _startMistakes,
-                ),
-              ],
+              if (recallCue != null) ...[const SizedBox(height: 16), recallCue],
               if (s.carouselUnits.isNotEmpty) ...[
                 const SizedBox(height: 28),
                 Row(
@@ -665,18 +796,20 @@ class _UpcomingLessonCard extends StatelessWidget {
     required this.unit,
     required this.isStudying,
     required this.onTap,
+    this.width = 212,
   });
 
   final LessonUnit unit;
   final bool isStudying;
   final VoidCallback onTap;
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     return SizedBox(
-      width: 212,
+      width: width,
       child: Material(
         color: scheme.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
@@ -784,6 +917,224 @@ class _SaveErrorBanner extends StatelessWidget {
           TextButton(onPressed: onRetry, child: const Text('重試')),
         ],
       ),
+    );
+  }
+}
+
+class _DesktopPracticePanel extends StatelessWidget {
+  const _DesktopPracticePanel({
+    required this.activeUnitCount,
+    required this.onLightReview,
+    required this.onConjugationSprint,
+  });
+
+  final int activeUnitCount;
+  final VoidCallback onLightReview;
+  final VoidCallback onConjugationSprint;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.hairline, width: 0.9),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '快速練習',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.9,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _DesktopActionTile(
+            icon: Icons.autorenew_rounded,
+            title: '輕鬆複習',
+            subtitle: '從已納入的 $activeUnitCount 課抽 6 題回顧',
+            accent: scheme.primary,
+            onTap: onLightReview,
+          ),
+          const SizedBox(height: 8),
+          _DesktopActionTile(
+            icon: Icons.bolt_rounded,
+            title: '動詞活用',
+            subtitle: '鎖定形態與詞類快速音便反應',
+            accent: palette.inflectionAccent,
+            onTap: onConjugationSprint,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DesktopActionTile extends StatelessWidget {
+  const _DesktopActionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    return Material(
+      color: palette.paper,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: palette.hairline, width: 0.8),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopShortcutsCard extends StatelessWidget {
+  const _DesktopShortcutsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: palette.hairline, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '鍵盤快捷鍵',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          const _ShortcutRow(keys: '← / →', desc: '學習卡翻頁'),
+          const SizedBox(height: 6),
+          const _ShortcutRow(keys: 'Space', desc: '朗讀例句 / 繼續'),
+          const SizedBox(height: 6),
+          const _ShortcutRow(keys: '1 – 4', desc: '操練快速選答'),
+          const SizedBox(height: 6),
+          const _ShortcutRow(keys: 'R / Enter', desc: '重聽音訊 / 下一題'),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({required this.keys, required this.desc});
+
+  final String keys;
+  final String desc;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: palette.paper,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: palette.hairline, width: 0.8),
+          ),
+          child: Text(
+            keys,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            desc,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+        ),
+      ],
     );
   }
 }

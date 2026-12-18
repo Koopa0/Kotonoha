@@ -19,7 +19,7 @@
 - **單手拇指熱區操練舞台（六大題型＋安靜模式）** — 題目浮現於上半部閱讀區，選項、鍵盤輸入與回饋面板自然沉落於下半部拇指區；涵蓋助詞辨析、語境雙洞題（助詞＋動詞形態）、即時活用（點選／日文鍵盤／羅馬拼音預覽）、詞塊組句、點擊除錯，以及先開口回答再揭曉的聽力題（`1.0x` / `0.75x`），開啟**安靜模式**時不扣分。
 - **29 課全開放與「專練」分段** — 自由標記學習狀態與跳級，切換課程頁 **`專練`** 分段即可練習 **6 組跨課對照專練**（`は・が・も・の`、`と・ば・たら・なら`、受身／使役等），搜尋列支援直接輸入 `食べなかった`、`待たされました` 或羅馬拼音離線反查原形與活用表。
 - **溫潤和紙工藝色盤** — 提供**青磁和紙**、**京都藍染**、**朱紙暖墨**三套淺色／深色暖紙墨韻主題，拿掉底部紅點壓力徽章，搭配基線對齊振假名（全程顯示／點漢字才看／關閉）與語幹詞尾雙色高亮。
-- **100% 離線本機儲存** — 無帳號、無廣告、無雲端追蹤；進度存於本機，支援單檔 JSON 匯出與 SHA-256 校驗還原。
+- **跨平台 100% 離線本機儲存（Android / iOS / Web / macOS）** — 桌面與網頁寬螢幕自動切換為側邊 `NavigationRail` 並支援鍵盤快捷鍵（學習卡 `←`/`→`/`Space`、操練 `1`–`4`/`Enter`/`R`）；無帳號、無廣告、無雲端追蹤，進度存於本機並支援單檔 JSON 匯出與 SHA-256 校驗還原。
 
 <details>
 <summary><strong>課程範圍一覽（J1–J4 · 共 29 課）</strong></summary>
@@ -44,7 +44,7 @@ Kotonoha 採用嚴格分層架構——Material 3 UI Views 與 `ChangeNotifier` 
 ### 環境需求
 
 - Flutter `>=3.50.0`（Dart `>=3.14.0`）
-- Android SDK 或 Xcode（用於實機編譯與安裝）
+- Android SDK、Xcode（用於 iOS / macOS 編譯）或現代瀏覽器（Web）
 
 ### 建置與檢查
 
@@ -55,6 +55,8 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
+flutter build web --release
+flutter build macos --release
 ```
 
 ## 授權

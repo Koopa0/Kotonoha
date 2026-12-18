@@ -19,7 +19,7 @@ An offline-first Japanese active-learning app for Traditional Chinese learners, 
 - **Two-zone one-handed drill stage (6 modes + Quiet Mode)** — Prompts float cleanly in the upper visual stage while choices, typing, and feedback sit in the lower thumb zone. Covers particle distinction, contextual dual-slot (particle + verb form), live conjugation (tap, Japanese keyboard, or Romaji preview), word-tile sentence building, tap-to-fix debugging, and speak-before-reveal listening (`1.0x` / `0.75x`) with a **Commute Quiet Mode**.
 - **29 units + dedicated contrast packs (`專練`)** — Jump freely across J1–J4, switch to the **`專練`** segment for **6 cross-unit contrast packs** (`は/が/も/の`, `と/ば/たら/なら`, passive/causative, etc.), or search with **offline reverse deconjugation** (`食べなかった`, `待たされました`, or Romaji).
 - **Warm Japanese craft themes** — **Celadon**, **Kyoto Aizome**, and **Akane Vermilion** in Light and Dark modes with soft komorebi warmth, zero guilt-inducing notification badges, baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`), and stem-vs-inflection highlighting.
-- **100% offline & local-first** — No account, no telemetry, no ads. Progress stays on-device with single-file JSON export/import verified by SHA-256.
+- **100% offline across Mobile, Web & macOS** — Adaptive `NavigationRail` and keyboard shortcuts (`←`/`→`/`Space` on cards, `1`–`4`/`Enter`/`R` in drills) on desktop/web, alongside Android and iOS. No account, no telemetry, no ads; progress stays on-device with single-file JSON export/import verified by SHA-256.
 
 <details>
 <summary><strong>Curriculum coverage (J1–J4 · 29 units)</strong></summary>
@@ -44,7 +44,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for layer boundaries and engineering deci
 ### Prerequisites
 
 - Flutter `>=3.50.0` (Dart `>=3.14.0`)
-- Android SDK or Xcode (for running on Android / iOS devices)
+- Android SDK, Xcode (for iOS / macOS), or a modern browser (for Web)
 
 ### Build & Verify
 
@@ -55,6 +55,8 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
+flutter build web --release
+flutter build macos --release
 ```
 
 ## License

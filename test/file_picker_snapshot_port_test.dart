@@ -84,4 +84,21 @@ void main() {
     );
     expect(seen, isNotNull);
   });
+
+  test('Web download returns null URI and reports saved', () async {
+    Uint8List? seen;
+    final port = FilePickerSnapshotPort(
+      preferAndroidSaf: false,
+      isWeb: true,
+      saveWithPicker: ({required fileName, required bytes}) async {
+        seen = bytes;
+        return null;
+      },
+    );
+    expect(
+      await port.save(suggestedName: 'p.json', contents: '{"v":1}'),
+      SnapshotSaveOutcome.saved,
+    );
+    expect(seen, isNotNull);
+  });
 }

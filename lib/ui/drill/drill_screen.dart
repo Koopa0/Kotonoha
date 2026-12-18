@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:kotonoha/data/repositories/curriculum_repository.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
@@ -45,6 +46,7 @@ class _DrillScreenState extends State<DrillScreen> {
   late final DrillViewModel _vm;
   late final SpeechService _speech;
   final TextEditingController _typingController = TextEditingController();
+  final FocusNode _keyboardFocusNode = FocusNode(debugLabel: 'drill-keyboard');
   int _lastSpokenIndex = -1;
 
   @override
@@ -63,14 +65,126 @@ class _DrillScreenState extends State<DrillScreen> {
   @override
   void dispose() {
     unawaited(_speech.stop());
+    _keyboardFocusNode.dispose();
     _typingController.dispose();
     _vm.dispose();
     super.dispose();
   }
 
+  bool _isTextFieldFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    return focusContext.widget is EditableText ||
+        focusContext.findAncestorStateOfType<EditableTextState>() != null;
+  }
+
+  int? _choiceIndexForKey(LogicalKeyboardKey key) {
+    if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
+      return 0;
+    }
+    if (key == LogicalKeyboardKey.digit2 || key == LogicalKeyboardKey.numpad2) {
+      return 1;
+    }
+    if (key == LogicalKeyboardKey.digit3 || key == LogicalKeyboardKey.numpad3) {
+      return 2;
+    }
+    if (key == LogicalKeyboardKey.digit4 || key == LogicalKeyboardKey.numpad4) {
+      return 3;
+    }
+    return null;
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
+    if (event is! KeyDownEvent || _isTextFieldFocused()) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      Navigator.of(context).pop();
+      return KeyEventResult.handled;
+    }
+    final item = _vm.currentItem;
+    if (item == null) return KeyEventResult.ignored;
+
+    if (key == LogicalKeyboardKey.keyR) {
+      unawaited(_vm.speakCurrent());
+      return KeyEventResult.handled;
+    }
+
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.space) {
+      if (_vm.revealed) {
+        _handleNext();
+        return KeyEventResult.handled;
+      }
+      if (item is ConjugationDrill &&
+          !_vm.typingMode &&
+          !_vm.conjugationChoicesShown) {
+        _vm.revealConjugationChoices();
+        return KeyEventResult.handled;
+      }
+      if (item is ListenDrill &&
+          item.isResponsePrompt &&
+          !_vm.responseOptionsShown) {
+        _vm.revealResponseOptions();
+        return KeyEventResult.handled;
+      }
+      if (item is BuildSentenceDrill && _vm.chosenTileIndices.isNotEmpty) {
+        unawaited(_vm.submitBuildSentence());
+        return KeyEventResult.handled;
+      }
+      if (item is DualSlotDrill &&
+          _vm.selectedSlot1 != null &&
+          _vm.selectedSlot2 != null) {
+        unawaited(_vm.submitDualSlot());
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
+    if (_vm.revealed) return KeyEventResult.ignored;
+    final choiceIndex = _choiceIndexForKey(key);
+    if (choiceIndex == null) return KeyEventResult.ignored;
+
+    switch (item) {
+      case final ParticleDrill d:
+        if (choiceIndex < d.options.length) {
+          unawaited(_vm.selectOption(choiceIndex));
+          return KeyEventResult.handled;
+        }
+      case final ListenDrill d:
+        if ((!d.isResponsePrompt || _vm.responseOptionsShown) &&
+            choiceIndex < d.options.length) {
+          unawaited(_vm.selectOption(choiceIndex));
+          return KeyEventResult.handled;
+        }
+      case final ConjugationDrill d:
+        if (!_vm.typingMode &&
+            _vm.conjugationChoicesShown &&
+            choiceIndex < d.options.length) {
+          unawaited(_vm.selectOption(choiceIndex));
+          return KeyEventResult.handled;
+        }
+      case final ErrorDebugDrill d:
+        if (_vm.selectedErrorSegmentIndex == d.errorIndex &&
+            choiceIndex < d.corrections.length) {
+          unawaited(_vm.selectOption(choiceIndex));
+          return KeyEventResult.handled;
+        }
+      case BuildSentenceDrill():
+      case DualSlotDrill():
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _maybeAutoSpeakListen() {
     final item = _vm.currentItem;
-    if (item is ListenDrill &&
+    // On Web, browsers block speechSynthesis before a user gesture; let the
+    // learner click or press R to trigger playback reliably.
+    if (!kIsWeb &&
+        item is ListenDrill &&
         !_vm.quietMode &&
         _lastSpokenIndex != _vm.currentIndex) {
       _lastSpokenIndex = _vm.currentIndex;
@@ -91,6 +205,9 @@ class _DrillScreenState extends State<DrillScreen> {
       );
       return;
     }
+    if (!_vm.typingMode) {
+      _keyboardFocusNode.requestFocus();
+    }
     _maybeAutoSpeakListen();
   }
 
@@ -110,159 +227,188 @@ class _DrillScreenState extends State<DrillScreen> {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     final curriculum = context.read<CurriculumRepository>();
+    final isWide = MediaQuery.sizeOf(context).width >= 840;
 
-    return WashiBackdrop(
-      child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, outerConstraints) {
-              final maxDockHeight = (outerConstraints.maxHeight * 0.56).clamp(
-                0.0,
-                outerConstraints.maxHeight,
-              );
-              return ListenableBuilder(
-                listenable: _vm,
-                builder: (context, _) {
-                  final item = _vm.currentItem;
-                  if (item == null) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  final unit = curriculum.unitById(item.unitId);
-                  final furiVisibility = _effectiveFurigana(_vm.revealed);
+    return Focus(
+      focusNode: _keyboardFocusNode,
+      autofocus: true,
+      onKeyEvent: (_, event) => _handleKeyEvent(event),
+      child: WashiBackdrop(
+        child: Scaffold(
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, outerConstraints) {
+                final maxDockHeight = (outerConstraints.maxHeight * 0.56).clamp(
+                  0.0,
+                  outerConstraints.maxHeight,
+                );
+                return ListenableBuilder(
+                  listenable: _vm,
+                  builder: (context, _) {
+                    final item = _vm.currentItem;
+                    if (item == null) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    final unit = curriculum.unitById(item.unitId);
+                    final furiVisibility = _effectiveFurigana(_vm.revealed);
 
-                  return Column(
-                    children: [
-                      _TopBar(
-                        unitCode: unit?.code ?? '',
-                        kindLabel: item.kind.labelZh,
-                        isRequeued: _vm.isRequeuedTurn,
-                        index: _vm.currentIndex + 1,
-                        total: _vm.totalQueueLength,
-                        progress: _vm.progressFraction,
-                        furiganaMode: _vm.furiganaMode,
-                        quietMode: _vm.quietMode,
-                        showTypingToggle: item is ConjugationDrill,
-                        typingMode: _vm.typingMode,
-                        onClose: () => Navigator.of(context).pop(),
-                        onCycleFurigana: _vm.cycleFuriganaMode,
-                        onToggleQuietMode: () =>
-                            unawaited(_vm.toggleQuietMode()),
-                        onToggleTyping: _vm.toggleTypingMode,
-                      ),
-                      // Upper editorial prompt stage: breathes centered on the paper.
-                      Expanded(
-                        child: EditorialColumn(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              return SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 24,
-                                  vertical: 16,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight: (constraints.maxHeight - 32)
-                                        .clamp(0.0, double.infinity),
+                    return Column(
+                      children: [
+                        _TopBar(
+                          unitCode: unit?.code ?? '',
+                          kindLabel: item.kind.labelZh,
+                          isRequeued: _vm.isRequeuedTurn,
+                          index: _vm.currentIndex + 1,
+                          total: _vm.totalQueueLength,
+                          progress: _vm.progressFraction,
+                          furiganaMode: _vm.furiganaMode,
+                          quietMode: _vm.quietMode,
+                          showTypingToggle: item is ConjugationDrill,
+                          typingMode: _vm.typingMode,
+                          onClose: () => Navigator.of(context).pop(),
+                          onCycleFurigana: _vm.cycleFuriganaMode,
+                          onToggleQuietMode: () =>
+                              unawaited(_vm.toggleQuietMode()),
+                          onToggleTyping: _vm.toggleTypingMode,
+                        ),
+                        // Upper editorial prompt stage: breathes centered on the paper.
+                        Expanded(
+                          child: EditorialColumn(
+                            maxWidth: isWide ? 740 : 600,
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                return SingleChildScrollView(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 16,
                                   ),
-                                  child: Center(
-                                    child: AnimatedSwitcher(
-                                      duration:
-                                          MediaQuery.disableAnimationsOf(
-                                            context,
-                                          )
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 220),
-                                      transitionBuilder: (child, anim) =>
-                                          FadeTransition(
-                                            opacity: anim,
-                                            child: SlideTransition(
-                                              position:
-                                                  Tween<Offset>(
-                                                    begin: const Offset(
-                                                      0.03,
-                                                      0,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: (constraints.maxHeight - 32)
+                                          .clamp(0.0, double.infinity),
+                                    ),
+                                    child: Center(
+                                      child: AnimatedSwitcher(
+                                        duration:
+                                            MediaQuery.disableAnimationsOf(
+                                              context,
+                                            )
+                                            ? Duration.zero
+                                            : const Duration(milliseconds: 220),
+                                        transitionBuilder: (child, anim) =>
+                                            FadeTransition(
+                                              opacity: anim,
+                                              child: SlideTransition(
+                                                position:
+                                                    Tween<Offset>(
+                                                      begin: const Offset(
+                                                        0.03,
+                                                        0,
+                                                      ),
+                                                      end: Offset.zero,
+                                                    ).animate(
+                                                      CurvedAnimation(
+                                                        parent: anim,
+                                                        curve:
+                                                            Curves.easeOutCubic,
+                                                      ),
                                                     ),
-                                                    end: Offset.zero,
-                                                  ).animate(
-                                                    CurvedAnimation(
-                                                      parent: anim,
-                                                      curve:
-                                                          Curves.easeOutCubic,
-                                                    ),
-                                                  ),
-                                              child: child,
+                                                child: child,
+                                              ),
                                             ),
+                                        child: ShakeOnTrigger(
+                                          key: ValueKey(
+                                            '${item.id}-${_vm.currentIndex}',
                                           ),
-                                      child: ShakeOnTrigger(
-                                        key: ValueKey(
-                                          '${item.id}-${_vm.currentIndex}',
+                                          trigger:
+                                              _vm.revealed &&
+                                              !_vm.currentCorrect,
+                                          child: _buildPromptStage(
+                                            context: context,
+                                            item: item,
+                                            furiganaVisibility: furiVisibility,
+                                            scheme: scheme,
+                                            palette: palette,
+                                          ),
                                         ),
-                                        trigger:
-                                            _vm.revealed && !_vm.currentCorrect,
-                                        child: _buildPromptStage(
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        // Lower thumb-zone dock: tactile answer deck or editorial feedback.
+                        EditorialColumn(
+                          maxWidth: isWide ? 740 : 600,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: maxDockHeight,
+                            ),
+                            child: _vm.revealed
+                                ? _FeedbackDock(
+                                    item: item,
+                                    correct: _vm.currentCorrect,
+                                    isRequeuedTurn: _vm.isRequeuedTurn,
+                                    matchedAlternativeOrder:
+                                        _vm.matchedAlternativeOrder,
+                                    countedForMastery:
+                                        _vm.lastOutcomeCountedForMastery,
+                                    dualSlot1Correct: _vm.dualSlot1Correct,
+                                    dualSlot2Correct: _vm.dualSlot2Correct,
+                                    furiganaVisibility: furiVisibility,
+                                    speechSpeed: _vm.speechSpeed,
+                                    isSpeaking: _vm.isSpeaking,
+                                    isLastItem:
+                                        _vm.currentIndex + 1 >=
+                                        _vm.totalQueueLength,
+                                    onSpeak: () =>
+                                        unawaited(_vm.speakCurrent()),
+                                    onToggleSpeed: () =>
+                                        unawaited(_vm.toggleSpeechSpeed()),
+                                    onNext: _handleNext,
+                                  )
+                                : SingleChildScrollView(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      8,
+                                      20,
+                                      20,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _buildAnswerDock(
                                           context: context,
                                           item: item,
                                           furiganaVisibility: furiVisibility,
                                           scheme: scheme,
                                           palette: palette,
+                                          showKeycaps: isWide,
                                         ),
-                                      ),
+                                        if (isWide) ...[
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            '1–4 選擇  ·  Enter 繼續  ·  R 朗讀  ·  Esc 返回',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: scheme.onSurfaceVariant
+                                                  .withValues(alpha: 0.72),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                ),
-                              );
-                            },
                           ),
                         ),
-                      ),
-                      // Lower thumb-zone dock: tactile answer deck or editorial feedback.
-                      EditorialColumn(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: maxDockHeight),
-                          child: _vm.revealed
-                              ? _FeedbackDock(
-                                  item: item,
-                                  correct: _vm.currentCorrect,
-                                  isRequeuedTurn: _vm.isRequeuedTurn,
-                                  matchedAlternativeOrder:
-                                      _vm.matchedAlternativeOrder,
-                                  countedForMastery:
-                                      _vm.lastOutcomeCountedForMastery,
-                                  dualSlot1Correct: _vm.dualSlot1Correct,
-                                  dualSlot2Correct: _vm.dualSlot2Correct,
-                                  furiganaVisibility: furiVisibility,
-                                  speechSpeed: _vm.speechSpeed,
-                                  isSpeaking: _vm.isSpeaking,
-                                  isLastItem:
-                                      _vm.currentIndex + 1 >=
-                                      _vm.totalQueueLength,
-                                  onSpeak: () => unawaited(_vm.speakCurrent()),
-                                  onToggleSpeed: () =>
-                                      unawaited(_vm.toggleSpeechSpeed()),
-                                  onNext: _handleNext,
-                                )
-                              : SingleChildScrollView(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20,
-                                    8,
-                                    20,
-                                    20,
-                                  ),
-                                  child: _buildAnswerDock(
-                                    context: context,
-                                    item: item,
-                                    furiganaVisibility: furiVisibility,
-                                    scheme: scheme,
-                                    palette: palette,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              );
-            },
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -457,7 +603,13 @@ class _DrillScreenState extends State<DrillScreen> {
           speed: _vm.speechSpeed,
           onToggleSpeed: () => unawaited(_vm.toggleSpeechSpeed()),
           isPlaying: _vm.isSpeaking,
-          label: _vm.quietMode ? '安靜模式中' : '再聽一次',
+          label: _vm.quietMode
+              ? '安靜模式中'
+              : (kIsWeb &&
+                    !_vm.audioConfirmedPlayed &&
+                    !_vm.listenAudioUnavailable)
+              ? '點擊播音'
+              : '再聽一次',
         ),
         if (_vm.listenAudioUnavailable && !_vm.revealed) ...[
           const SizedBox(height: 16),
@@ -554,6 +706,7 @@ class _DrillScreenState extends State<DrillScreen> {
     required FuriganaVisibility furiganaVisibility,
     required ColorScheme scheme,
     required KotonohaPalette palette,
+    required bool showKeycaps,
   }) {
     return switch (item) {
       final ParticleDrill d => GridView.count(
@@ -570,11 +723,16 @@ class _DrillScreenState extends State<DrillScreen> {
               useJpFont: true,
               furiganaVisibility: furiganaVisibility,
               state: _optionState(i, d.correctIndex),
+              shortcutNumber: showKeycaps && !_vm.revealed ? i + 1 : null,
               onTap: () => unawaited(_vm.selectOption(i)),
             ),
         ],
       ),
-      final ConjugationDrill d => _buildConjugationDock(d, scheme),
+      final ConjugationDrill d => _buildConjugationDock(
+        d,
+        scheme,
+        showKeycaps: showKeycaps,
+      ),
       final BuildSentenceDrill _ => SizedBox(
         width: double.infinity,
         child: FilledButton(
@@ -606,6 +764,9 @@ class _DrillScreenState extends State<DrillScreen> {
                         useJpFont: true,
                         furiganaVisibility: furiganaVisibility,
                         state: _optionState(i, d.correctCorrectionIndex),
+                        shortcutNumber: showKeycaps && !_vm.revealed
+                            ? i + 1
+                            : null,
                         onTap: () => unawaited(_vm.selectOption(i)),
                       ),
                     ),
@@ -617,6 +778,7 @@ class _DrillScreenState extends State<DrillScreen> {
         furiganaVisibility,
         scheme,
         palette,
+        showKeycaps: showKeycaps,
       ),
       final DualSlotDrill d => _buildDualSlotDock(
         d,
@@ -627,7 +789,11 @@ class _DrillScreenState extends State<DrillScreen> {
     };
   }
 
-  Widget _buildConjugationDock(ConjugationDrill drill, ColorScheme scheme) {
+  Widget _buildConjugationDock(
+    ConjugationDrill drill,
+    ColorScheme scheme, {
+    required bool showKeycaps,
+  }) {
     if (_vm.typingMode) {
       return KanaTypingField(
         controller: _typingController,
@@ -662,6 +828,7 @@ class _DrillScreenState extends State<DrillScreen> {
               option: drill.options[i],
               showHighlight: _vm.revealed,
               state: _optionState(i, drill.correctIndex),
+              shortcutNumber: showKeycaps && !_vm.revealed ? i + 1 : null,
               onTap: () => unawaited(_vm.selectOption(i)),
             ),
           ),
@@ -673,8 +840,9 @@ class _DrillScreenState extends State<DrillScreen> {
     ListenDrill drill,
     FuriganaVisibility furiganaVisibility,
     ColorScheme scheme,
-    KotonohaPalette palette,
-  ) {
+    KotonohaPalette palette, {
+    required bool showKeycaps,
+  }) {
     if (drill.isResponsePrompt && !_vm.responseOptionsShown) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -706,6 +874,7 @@ class _DrillScreenState extends State<DrillScreen> {
               useJpFont: drill.isResponsePrompt,
               furiganaVisibility: furiganaVisibility,
               state: _optionState(i, drill.correctIndex),
+              shortcutNumber: showKeycaps && !_vm.revealed ? i + 1 : null,
               onTap: () => unawaited(_vm.selectOption(i)),
             ),
           ),
@@ -956,6 +1125,36 @@ class _TopBar extends StatelessWidget {
 
 enum _OptionVisualState { idle, selected, correct, wrong, dimmed }
 
+class _KeycapBadge extends StatelessWidget {
+  const _KeycapBadge({required this.number});
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: palette.hairline, width: 0.9),
+      ),
+      child: Text(
+        '$number',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
 class _OptionTile extends StatelessWidget {
   const _OptionTile({
     required this.label,
@@ -963,6 +1162,7 @@ class _OptionTile extends StatelessWidget {
     required this.furiganaVisibility,
     required this.state,
     required this.onTap,
+    this.shortcutNumber,
   });
 
   final String label;
@@ -970,6 +1170,7 @@ class _OptionTile extends StatelessWidget {
   final FuriganaVisibility furiganaVisibility;
   final _OptionVisualState state;
   final VoidCallback? onTap;
+  final int? shortcutNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -1028,35 +1229,53 @@ class _OptionTile extends StatelessWidget {
               ),
             ),
             alignment: Alignment.center,
-            child: label.contains('[')
-                ? FuriganaText(
-                    label,
-                    visibility: furiganaVisibility,
-                    fontSize: useJpFont ? 18.5 : 15,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                    useJpFont: useJpFont,
-                    textAlign: TextAlign.center,
-                    allowTapToReveal: false,
-                  )
-                : Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: useJpFont
-                        ? KotonohaTheme.jpTextStyle(
-                            context,
-                            fontSize: 18.5,
+            child: SizedBox(
+              width: double.infinity,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (shortcutNumber != null)
+                    Positioned(
+                      left: 0,
+                      child: _KeycapBadge(number: shortcutNumber!),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: shortcutNumber != null ? 26 : 0,
+                    ),
+                    child: label.contains('[')
+                        ? FuriganaText(
+                            label,
+                            visibility: furiganaVisibility,
+                            fontSize: useJpFont ? 18.5 : 15,
                             fontWeight: FontWeight.w600,
                             color: fg,
-                            height: 1.3,
+                            useJpFont: useJpFont,
+                            textAlign: TextAlign.center,
+                            allowTapToReveal: false,
                           )
-                        : TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: fg,
-                            height: 1.35,
+                        : Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            style: useJpFont
+                                ? KotonohaTheme.jpTextStyle(
+                                    context,
+                                    fontSize: 18.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: fg,
+                                    height: 1.3,
+                                  )
+                                : TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: fg,
+                                    height: 1.35,
+                                  ),
                           ),
                   ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1070,12 +1289,14 @@ class _ConjugationOptionCard extends StatelessWidget {
     required this.showHighlight,
     required this.state,
     required this.onTap,
+    this.shortcutNumber,
   });
 
   final ConjugationOption option;
   final bool showHighlight;
   final _OptionVisualState state;
   final VoidCallback? onTap;
+  final int? shortcutNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -1123,35 +1344,53 @@ class _ConjugationOptionCard extends StatelessWidget {
                 width: state == _OptionVisualState.idle ? 0.9 : 1.6,
               ),
             ),
-            child: showHighlight
-                ? InflectionHighlightText(
-                    stem: option.stem,
-                    inflection: option.inflection,
-                    reading: option.reading,
-                    fontSize: 20,
-                    centered: true,
-                  )
-                : Column(
-                    children: [
-                      Text(
-                        option.written,
-                        style: KotonohaTheme.jpTextStyle(
-                          context,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          height: 1.25,
-                        ),
-                      ),
-                      if (option.reading != option.written)
-                        Text(
-                          option.reading,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
+            child: SizedBox(
+              width: double.infinity,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (shortcutNumber != null)
+                    Positioned(
+                      left: 0,
+                      child: _KeycapBadge(number: shortcutNumber!),
+                    ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: shortcutNumber != null ? 26 : 0,
+                    ),
+                    child: showHighlight
+                        ? InflectionHighlightText(
+                            stem: option.stem,
+                            inflection: option.inflection,
+                            reading: option.reading,
+                            fontSize: 20,
+                            centered: true,
+                          )
+                        : Column(
+                            children: [
+                              Text(
+                                option.written,
+                                style: KotonohaTheme.jpTextStyle(
+                                  context,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.25,
+                                ),
+                              ),
+                              if (option.reading != option.written)
+                                Text(
+                                  option.reading,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
                           ),
-                        ),
-                    ],
                   ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
