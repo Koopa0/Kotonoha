@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:kotonoha/data/services/preferences_service.dart';
+import 'package:kotonoha/data/services/serial_json_store.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/study_progress.dart';
 
@@ -15,6 +16,13 @@ abstract class StudyProgressRepository extends ChangeNotifier {
 
   /// True when the last durable write failed and has not been retried cleanly.
   bool get hasPendingSaveError;
+
+  /// True when the last [LocalStudyProgressRepository.load] recovered from
+  /// corrupt persisted JSON (raw payload preserved under a backup key).
+  bool get recoveredFromCorruptData => false;
+
+  /// Clears the post-recovery warning flag once the learner has seen it.
+  void dismissCorruptDataWarning() {}
 
   Future<bool> saveProgress(StudyProgress next);
 
@@ -42,10 +50,19 @@ class LocalStudyProgressRepository extends StudyProgressRepository {
   LocalStudyProgressRepository({
     required PreferencesService prefs,
     required StudyProgress initial,
-  }) : _storage = prefs,
-       _progress = initial;
+    this._recoveredFromCorruptData = false,
+  }) : _progress = initial {
+    _store = SerialJsonStore(
+      prefs: prefs,
+      storageKey: storageKey,
+      corruptBackupKey: corruptBackupKey,
+      onErrorStateChanged: notifyListeners,
+    );
+  }
 
   static const String storageKey = 'kotonoha.study_progress';
+  static const String corruptBackupKey =
+      'kotonoha.study_progress.corrupt_backup';
 
   static Future<LocalStudyProgressRepository> load(
     PreferencesService prefs, {
@@ -54,36 +71,65 @@ class LocalStudyProgressRepository extends StudyProgressRepository {
     final clockNow = now ?? DateTime.now();
     final raw = prefs.readString(storageKey);
     StudyProgress initial;
+    var recovered = false;
     if (raw == null || raw.isEmpty) {
       initial = StudyProgress.initial(clockNow);
     } else {
       try {
         final decoded = jsonDecode(raw);
-        initial = decoded is Map<String, Object?>
-            ? StudyProgress.fromJson(decoded, fallbackNow: clockNow)
-            : StudyProgress.initial(clockNow);
+        if (decoded is Map<String, Object?>) {
+          initial = StudyProgress.fromJson(decoded, fallbackNow: clockNow);
+        } else {
+          await SerialJsonStore.quarantineCorruptRaw(
+            prefs,
+            backupKey: corruptBackupKey,
+            raw: raw,
+          );
+          recovered = true;
+          initial = StudyProgress.initial(clockNow);
+        }
       } catch (_) {
+        await SerialJsonStore.quarantineCorruptRaw(
+          prefs,
+          backupKey: corruptBackupKey,
+          raw: raw,
+        );
+        recovered = true;
         initial = StudyProgress.initial(clockNow);
       }
     }
-    return LocalStudyProgressRepository(prefs: prefs, initial: initial);
+    return LocalStudyProgressRepository(
+      prefs: prefs,
+      initial: initial,
+      recoveredFromCorruptData: recovered,
+    );
   }
 
-  final PreferencesService _storage;
+  late final SerialJsonStore _store;
   StudyProgress _progress;
-  bool _hasPendingSaveError = false;
+  bool _recoveredFromCorruptData;
 
   @override
   StudyProgress get progress => _progress;
 
   @override
-  bool get hasPendingSaveError => _hasPendingSaveError;
+  bool get hasPendingSaveError => _store.hasPendingSaveError;
 
   @override
-  Future<bool> saveProgress(StudyProgress next) async {
+  bool get recoveredFromCorruptData => _recoveredFromCorruptData;
+
+  @override
+  void dismissCorruptDataWarning() {
+    if (!_recoveredFromCorruptData) return;
+    _recoveredFromCorruptData = false;
+    notifyListeners();
+  }
+
+  @override
+  Future<bool> saveProgress(StudyProgress next) {
     _progress = next;
     notifyListeners();
-    return _persist();
+    return _store.enqueue(() => _progress.toJson());
   }
 
   @override
@@ -157,28 +203,9 @@ class LocalStudyProgressRepository extends StudyProgressRepository {
   }
 
   @override
-  Future<bool> resetAll(DateTime now) async {
-    return saveProgress(StudyProgress.initial(now));
-  }
+  Future<bool> resetAll(DateTime now) =>
+      saveProgress(StudyProgress.initial(now));
 
   @override
-  Future<bool> retrySave() => _persist();
-
-  Future<bool> _persist() async {
-    try {
-      final encoded = jsonEncode(_progress.toJson());
-      final ok = await _storage.writeString(storageKey, encoded);
-      if (_hasPendingSaveError != !ok) {
-        _hasPendingSaveError = !ok;
-        notifyListeners();
-      }
-      return ok;
-    } catch (_) {
-      if (!_hasPendingSaveError) {
-        _hasPendingSaveError = true;
-        notifyListeners();
-      }
-      return false;
-    }
-  }
+  Future<bool> retrySave() => _store.retry(() => _progress.toJson());
 }

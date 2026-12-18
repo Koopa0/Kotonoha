@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kotonoha/data/services/speech_playback_scope.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 
 import '../helpers/fake_tts_client.dart';
@@ -165,4 +166,118 @@ void main() {
     expect(await second, SpeechPlaybackResult.played);
     expect(client.spoken, ['はる', 'そらがあおい']);
   });
+
+  test('scaleRateForPlatform and containsJapaneseVoice handle Web safely', () {
+    expect(
+      FlutterTtsSpeechService.scaleRateForPlatform(0.48, isWeb: false),
+      0.48,
+    );
+    expect(
+      FlutterTtsSpeechService.scaleRateForPlatform(0.48, isWeb: true),
+      1.0,
+    );
+    expect(
+      FlutterTtsSpeechService.scaleRateForPlatform(0.34, isWeb: true),
+      0.71,
+    );
+    expect(
+      FlutterTtsSpeechService.containsJapaneseVoice([
+        {'name': 'Samantha', 'locale': 'en-US'},
+      ]),
+      isFalse,
+    );
+    expect(
+      FlutterTtsSpeechService.containsJapaneseVoice([
+        {'name': 'Kyoko', 'locale': 'ja-JP'},
+      ]),
+      isTrue,
+    );
+  });
+
+  test(
+    'SpeechPlaybackScope ignores unstarted plays and stale completions',
+    () async {
+      final firstHold = Completer<Object?>();
+      final client = FakeTtsClient(holdSpeak: firstHold);
+      final speech = FlutterTtsSpeechService(client: client, ready: true);
+      final scopeA = SpeechPlaybackScope(speech);
+      final scopeB = SpeechPlaybackScope(speech);
+
+      final statesA = <(bool, SpeechPlaybackResult?)>[];
+      final playA = scopeA.play(
+        'こんにちは',
+        rate: 0.48,
+        onStateChanged: (speaking, res) => statesA.add((speaking, res)),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      // Empty play inside scopeB does not advance generation, so disposing
+      // scopeB must NOT cancel scopeA's active utterance.
+      final stopsBeforeB = client.stopCount;
+      final emptyB = await scopeB.play('', rate: 0.48);
+      expect(emptyB, SpeechPlaybackResult.failed);
+      await scopeB.dispose();
+      expect(client.stopCount, stopsBeforeB);
+      expect(firstHold.isCompleted, isFalse);
+
+      // Overlapping play in scopeA must suppress the earlier play's interrupted callback.
+      final secondHold = Completer<Object?>();
+      client.holdSpeak = secondHold;
+      final playA2 = scopeA.play(
+        'ありがとう',
+        rate: 0.48,
+        onStateChanged: (speaking, res) => statesA.add((speaking, res)),
+      );
+      await Future<void>.delayed(Duration.zero);
+      firstHold.complete(1);
+      expect(await playA, isNull);
+      secondHold.complete(1);
+      expect(await playA2, SpeechPlaybackResult.played);
+      expect(statesA.last, (false, SpeechPlaybackResult.played));
+
+      await scopeA.dispose();
+    },
+  );
+
+  test(
+    'SpeechPlaybackScope resets isSpeaking when cancelled during setRate',
+    () async {
+      final client = FakeTtsClient();
+      final speech = FlutterTtsSpeechService(client: client, ready: true);
+      final scope = SpeechPlaybackScope(speech);
+
+      final states = <(bool, SpeechPlaybackResult?)>[];
+      var cancelled = false;
+      final res = await scope.play(
+        'はじめまして',
+        rate: 0.48,
+        isCancelled: () => cancelled,
+        onStateChanged: (speaking, r) {
+          states.add((speaking, r));
+          // Simulate quiet-mode toggle firing synchronously right before setRate finishes.
+          cancelled = true;
+        },
+      );
+      expect(res, isNull);
+      expect(states, [(true, null), (false, null)]);
+      expect(client.spoken, isEmpty);
+
+      // Explicit stop() while active also resets isSpeaking back to false.
+      final held = Completer<Object?>();
+      client.holdSpeak = held;
+      states.clear();
+      final inFlight = scope.play(
+        'さようなら',
+        rate: 0.48,
+        onStateChanged: (speaking, r) => states.add((speaking, r)),
+      );
+      await Future<void>.delayed(Duration.zero);
+      await scope.stop();
+      expect(await inFlight, isNull);
+      expect(states.last, (false, null));
+      held.complete(1);
+
+      await scope.dispose();
+    },
+  );
 }
