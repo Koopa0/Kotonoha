@@ -185,27 +185,35 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
   void _goNext(int totalPages) {
     HapticFeedback.selectionClick();
     if (_pageIndex < totalPages - 1) {
-      unawaited(
-        _pageController.nextPage(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-        ),
-      );
+      final target = _pageIndex + 1;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pageController.jumpToPage(target);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            target,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
     }
   }
 
   void _goPrev() {
     if (_pageIndex > 0) {
-      unawaited(
-        _pageController.previousPage(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-        ),
-      );
+      final target = _pageIndex - 1;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pageController.jumpToPage(target);
+      } else {
+        unawaited(
+          _pageController.animateToPage(
+            target,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
     }
   }
 
@@ -272,15 +280,17 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                         title: Text(titles[i]),
                         onTap: () {
                           Navigator.of(sheetCtx).pop();
-                          unawaited(
-                            _pageController.animateToPage(
-                              i,
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 260),
-                              curve: Curves.easeOutCubic,
-                            ),
-                          );
+                          if (MediaQuery.disableAnimationsOf(context)) {
+                            _pageController.jumpToPage(i);
+                          } else {
+                            unawaited(
+                              _pageController.animateToPage(
+                                i,
+                                duration: const Duration(milliseconds: 260),
+                                curve: Curves.easeOutCubic,
+                              ),
+                            );
+                          }
                         },
                       );
                     },

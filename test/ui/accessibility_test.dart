@@ -9,9 +9,11 @@ import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/data/services/asset_curriculum_loader.dart';
 import 'package:kotonoha/data/services/external_link_service.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
+import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
+import 'package:kotonoha/ui/learn/lesson_learn_screen.dart';
 import 'package:kotonoha/ui/practice/particle_space_lab_screen.dart';
 import 'package:kotonoha/ui/practice/time_date_lab_screen.dart';
 import 'package:kotonoha/ui/search/command_palette_dialog.dart';
@@ -49,6 +51,7 @@ Future<Widget> _wrapApp(
   Widget child, {
   Brightness brightness = Brightness.light,
   Size size = const Size(412, 915),
+  bool disableAnimations = false,
 }) async {
   final prefs = FakePreferencesService();
   final settings = await LocalSettingsRepository.load(prefs);
@@ -74,7 +77,7 @@ Future<Widget> _wrapApp(
     child: MaterialApp(
       theme: theme,
       home: MediaQuery(
-        data: MediaQueryData(size: size),
+        data: MediaQueryData(size: size, disableAnimations: disableAnimations),
         child: Scaffold(body: child),
       ),
     ),
@@ -221,6 +224,60 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'LessonLearnScreen turns pages cleanly when disableAnimations is true',
+    (tester) async {
+      const unit = LessonUnit(
+        id: 'j1-l01',
+        bookId: 'j1',
+        order: 1,
+        code: 'L01',
+        titleJp: '〜は〜です',
+        titleZh: '名詞句與自我介紹',
+        coreQuestionZh: '怎麼介紹自己是誰？',
+        notebookUrl: 'https://example.com',
+        unlockedForms: [],
+        skeleton: SkeletonCard(
+          summaryZh: '主題助詞は加上丁寧斷定です。',
+          formulas: ['N1 は N2 です'],
+          examples: [SkeletonExample(jp: '私[わたし]は 学生[がくせい]です。', zh: '我是學生。')],
+          pitfalls: [],
+        ),
+        grammarPoints: [
+          GrammarPoint(
+            id: 'gp-1',
+            unitId: 'j1-l01',
+            pattern: 'AはBです',
+            meaningZh: 'A是B',
+            formula: 'N1 は N2 です',
+            category: GrammarCategory.particle,
+            nuanceZh: '「は」標示主題。',
+            tipZh: '發音唸作 wa。',
+            examples: [SkeletonExample(jp: '私[わたし]は 学生[がくせい]です。', zh: '我是學生。')],
+          ),
+        ],
+        drills: [],
+      );
+
+      await tester.pumpWidget(
+        await _wrapApp(
+          const LessonLearnScreen(unit: unit),
+          disableAnimations: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('下一張'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('上一張'), findsOneWidget);
+
+      await tester.tap(find.text('上一張'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     },
   );
 }
