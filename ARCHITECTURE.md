@@ -27,6 +27,6 @@ UI (Views + ChangeNotifier ViewModels + MD3/KotonohaPalette)
 ## Key Engineering Decisions
 
 - **Single progress owner (`StudyProgressRepository`)**: Unifies unit scope, grammar/conjugation SRS, mistake notebook, and daily activity into one atomic snapshot with single-file SHA-256 JSON export/restore.
-- **Data-driven curriculum (`assets/curriculum/`)**: All 4 books (J1–J4, 29 units) and the 135-entry conjugation lexicon live in schema-validated JSON assets checked by `test/curriculum/curriculum_integrity_test.dart`.
+- **Data-driven curriculum (`assets/curriculum/`)**: All 4 books (J1–J4, 29 units) and the 149-entry conjugation lexicon live in schema-validated JSON assets checked by `test/curriculum/curriculum_integrity_test.dart`.
 - **Hybrid Material 3 + Editorial Skin**: Uses `useMaterial3: true` for accessibility, bottom navigation, modal sheets, and 5-tier dark-mode surfaces while applying custom light/dark washi & celadon semantics via `KotonohaPalette`.
 - **Hand-written immutable models**: Avoids code-generation build friction while keeping honest JSON decoding (corrupt rows are skipped cleanly rather than crashing).

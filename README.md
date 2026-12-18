@@ -5,35 +5,48 @@ English | [繁體中文](README.zh-TW.md) | [日本語](README.JP.md)
 [![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
-An offline-first Japanese active-learning app for Traditional Chinese learners, aligned with *Minna no Nihongo* and core JLPT N5–N4 grammar across **29 units (J1–J4)**, **127 grammar points**, **367 curated drills**, and a **149-entry conjugation lexicon**.
+An offline-first Japanese active-learning app for Traditional Chinese learners, aligned with *Minna no Nihongo* and core JLPT N5–N4 grammar across **29 units (J1–J4)**, **127 grammar points**, **367 drills**, and a **149-entry conjugation lexicon**.
 
-## Study Flow & Features
+| Today | Lesson Card | Active Drill | Course Roadmap |
+| :---: | :---: | :---: | :---: |
+| <a href="screenshots/01-today.png"><img src="screenshots/01-today.png" width="205" alt="Today: calm study-first home screen"></a> | <a href="screenshots/02-learn.png"><img src="screenshots/02-learn.png" width="205" alt="Lesson Card: grammar nuance, furigana examples, and common pitfalls"></a> | <a href="screenshots/03-drill.png"><img src="screenshots/03-drill.png" width="205" alt="Active Drill: particle, conjugation, sentence builder, and error debugging"></a> | <a href="screenshots/04-course.png"><img src="screenshots/04-course.png" width="205" alt="Course Roadmap: J1–J4 units and offline search"></a> |
 
-- **Study First, Zero Exam Pressure.** Every unit begins with example-first **Lesson Learn Cards** (auto-saving your reading position across sessions) featuring furigana-annotated audio examples, common-mistake warnings, collapsible nuance notes, and an embedded **Interactive Conjugation Lab + Sound-Change Matrix** (with recall mask)—followed by a **3-question micro-practice (1 min)** or **5-question warm-up**.
-- **29 Units Across J1–J4 (Zero Hard Locks).**
-  - **J1 (N5 L01–L05)**: Noun sentences, `こ・そ・あ` demonstratives, time expressions, `ます` form, movement particles.
-  - **J2 (N5 L06–L10)**: Transitive `を`, action location `で`, giving/receiving, `い`/`な` adjectives, preferences, abilities, and existence (`います`/`あります`).
-  - **J3 (N5 L11–L20)**: Counters, comparisons, desires (`たい`/`ほしい`), `て`-form, `ない`-form, dictionary form, `た`-form, and plain style.
-  - **J4 (N5 L21–L25 + N4 Core)**: Quotation (`と思う`/`と言う`), noun modification, conditionals (`と`/`たら`/`ば`/`なら`), potential, volitional, passive, causative, auxiliary verbs, and keigo.
-  - Mark any lesson as *Unstudied / Studying / Completed* freely (or jump-start at J2/J3/J4 in Settings), launch **6 Cross-Unit Confusion Packs** (`は/が/も/の`, `と/ば/たら/なら`, passive/causative, etc.), or use the **Course Search** bar with **offline reverse deconjugation** (`食べなかった`, `待たされました`, or Romaji) to jump straight to the matching verb table.
-- **6 Active-Output Drill Modes & Commute Quiet Mode.** Particle distinction, **contextual dual-slot (particle + verb form)**, live conjugation (one-hand tap, Japanese keyboard, or Romaji-to-Hiragana preview), word-tile sentence building (accepting curated natural word orders), tap-to-fix error debugging, and **speak-before-reveal** listening drills with on-device Japanese TTS (`1.0x` / `0.75x`) plus a **Quiet Mode** toggle that skips audio without penalizing progress.
-- **Material 3 Craft Themes & Readable Furigana.** Three Japanese craft palettes (**Celadon**, **Kyoto Aizome**, **Akane Vermilion**) in both Light and Dark modes, baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`), and stem-vs-inflection color highlighting.
-- **100% Offline & Local Backup.** No account, no telemetry, no ads. Progress lives on-device with single-file JSON export/import protected by SHA-256 verification.
+*UI is written in Traditional Chinese and Japanese. See [screenshots/README.md](screenshots/README.md) for capture details.*
 
-## Screenshots
+## Key Features
 
-The interface is written in Traditional Chinese and Japanese, captured on Android (Pixel 7):
+- **Study first, zero exam pressure** — Every unit opens with example-first **Lesson Cards** (auto-saving your reading position), furigana audio, common-pitfall warnings, and an interactive **Conjugation Lab + Sound-Change Matrix**, followed by a 3-question micro-practice (1 min) or 5-question warm-up.
+- **6 active-output drill modes** — Particle distinction, contextual dual-slot (particle + verb form), live conjugation (one-hand tap, Japanese keyboard, or Romaji preview), word-tile sentence building, tap-to-fix debugging, and speak-before-reveal listening (`1.0x` / `0.75x`) with a **Commute Quiet Mode**.
+- **29 units with zero hard locks** — Jump freely across J1–J4, drill **6 cross-unit confusion packs** (`は/が/も/の`, `と/ば/たら/なら`, passive/causative, etc.), or search with **offline reverse deconjugation** (`食べなかった`, `待たされました`, or Romaji).
+- **Material 3 craft themes** — **Celadon**, **Kyoto Aizome**, and **Akane Vermilion** in Light and Dark modes, with baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`) and stem-vs-inflection highlighting.
+- **100% offline & local-first** — No account, no telemetry, no ads. Progress stays on-device with single-file JSON export/import verified by SHA-256.
 
-<p align="center">
-  <a href="screenshots/01-today.png"><img src="screenshots/01-today.png" width="220" alt="Today: calm study-first home screen"></a>
-  <a href="screenshots/02-learn.png"><img src="screenshots/02-learn.png" width="220" alt="Lesson Learn Card: grammar nuance, furigana examples, and common pitfalls"></a>
-  <a href="screenshots/03-drill.png"><img src="screenshots/03-drill.png" width="220" alt="Active Drill: particle, conjugation, sentence builder, and error debugging"></a>
-  <a href="screenshots/04-course.png"><img src="screenshots/04-course.png" width="220" alt="Course Roadmap: J1–J4 units and live SearchAnchor"></a>
-</p>
+<details>
+<summary><strong>Curriculum coverage (J1–J4 · 29 units)</strong></summary>
 
-## Development & Verification
+| Stage | Scope | Topics |
+| --- | --- | --- |
+| **J1** | N5 L01–L05 | Noun sentences, `こ・そ・あ` demonstratives, time expressions, `ます` form, movement particles |
+| **J2** | N5 L06–L10 | Transitive `を`, action location `で`, giving/receiving, `い`/`な` adjectives, preferences, abilities, existence (`います`/`あります`) |
+| **J3** | N5 L11–L20 | Counters, comparisons, desires (`たい`/`ほしい`), `て`-form, `ない`-form, dictionary form, `た`-form, plain style |
+| **J4** | N5 L21–L25 + N4 Core | Quotation (`と思う`/`と言う`), noun modification, conditionals (`と`/`たら`/`ば`/`なら`), potential, volitional, passive, causative, auxiliary verbs, keigo |
 
-Requires Flutter `>=3.50.0` (Dart `>=3.14.0`):
+</details>
+
+## Architecture
+
+Kotonoha uses a strict layered architecture—Material 3 UI Views & `ChangeNotifier` ViewModels, a pure-Dart conjugation engine and SRS use cases, single-truth repositories, and thin platform services—automatically enforced by [`test/architecture/layer_guards_test.dart`](test/architecture/layer_guards_test.dart).
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for layer boundaries and engineering decisions.
+
+## Getting Started
+
+### Prerequisites
+
+- Flutter `>=3.50.0` (Dart `>=3.14.0`)
+- Android SDK or Xcode (for running on Android / iOS devices)
+
+### Build & Verify
 
 ```bash
 flutter pub get
