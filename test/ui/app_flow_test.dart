@@ -290,7 +290,7 @@ void main() {
       await tester.tap(find.text('回到首頁'));
       await tester.pumpAndSettle();
 
-      // Tab 4: Progress & Settings — switch palette to Kyoto Aizome & Dark
+      // Tab 4: Progress & Settings — switch palette to Aizome Indigo & Dark
       await tester.tap(find.text('進度'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('偏好設定與備份').last);
@@ -309,13 +309,13 @@ void main() {
       await tester.tap(find.text('深色'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('京都藍染'),
+        find.text('藍染和紙'),
         150,
         scrollable: sheetScroll,
       );
-      await tester.tap(find.text('京都藍染'));
+      await tester.tap(find.text('藍染和紙'));
       await tester.pumpAndSettle();
-      expect(find.text('京都藍染'), findsOneWidget);
+      expect(find.text('藍染和紙'), findsOneWidget);
     },
   );
 
