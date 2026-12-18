@@ -15,10 +15,10 @@ An offline-first Japanese active-learning app for Traditional Chinese learners, 
 
 ## Key Features
 
-- **Study first, zero exam pressure** — Every unit opens with example-first **Lesson Cards** (auto-saving your reading position), furigana audio, common-pitfall warnings, and an interactive **Conjugation Lab + Sound-Change Matrix**, followed by a 3-question micro-practice (1 min) or 5-question warm-up.
-- **6 active-output drill modes** — Particle distinction, contextual dual-slot (particle + verb form), live conjugation (one-hand tap, Japanese keyboard, or Romaji preview), word-tile sentence building, tap-to-fix debugging, and speak-before-reveal listening (`1.0x` / `0.75x`) with a **Commute Quiet Mode**.
-- **29 units with zero hard locks** — Jump freely across J1–J4, drill **6 cross-unit confusion packs** (`は/が/も/の`, `と/ば/たら/なら`, passive/causative, etc.), or search with **offline reverse deconjugation** (`食べなかった`, `待たされました`, or Romaji).
-- **Material 3 craft themes** — **Celadon**, **Kyoto Aizome**, and **Akane Vermilion** in Light and Dark modes, with baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`) and stem-vs-inflection highlighting.
+- **Editorial book-page learning, zero exam pressure** — Every unit opens with borderless, example-first **Lesson Cards** (auto-saving your reading position) on warm washi paper, featuring furigana audio, vertical ink callouts, collapsible nuance notes, and an interactive **Conjugation Lab + Sound-Change Matrix**, followed by a 5-question warm-up or 1-minute 3-question micro-practice.
+- **Two-zone one-handed drill stage (6 modes + Quiet Mode)** — Prompts float cleanly in the upper visual stage while choices, typing, and feedback sit in the lower thumb zone. Covers particle distinction, contextual dual-slot (particle + verb form), live conjugation (tap, Japanese keyboard, or Romaji preview), word-tile sentence building, tap-to-fix debugging, and speak-before-reveal listening (`1.0x` / `0.75x`) with a **Commute Quiet Mode**.
+- **29 units + dedicated contrast packs (`專練`)** — Jump freely across J1–J4, switch to the **`專練`** segment for **6 cross-unit contrast packs** (`は/が/も/の`, `と/ば/たら/なら`, passive/causative, etc.), or search with **offline reverse deconjugation** (`食べなかった`, `待たされました`, or Romaji).
+- **Warm Japanese craft themes** — **Celadon**, **Kyoto Aizome**, and **Akane Vermilion** in Light and Dark modes with soft komorebi warmth, zero guilt-inducing notification badges, baseline-aligned furigana (`Always` / `Tap to reveal` / `Off`), and stem-vs-inflection highlighting.
 - **100% offline & local-first** — No account, no telemetry, no ads. Progress stays on-device with single-file JSON export/import verified by SHA-256.
 
 <details>
