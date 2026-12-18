@@ -319,6 +319,90 @@ void main() {
     expect(plan.items.length, 2);
     expect(plan.items.map((e) => e.id).toSet().length, 2);
   });
+
+  test('MasteryScheduler clears legacy pitfall aliases, freezes same-day ease, and scales high-level hints', () {
+    const aliases = {'他動詞使役雙重を': 'causative_double_o'};
+    const labels = {'causative_double_o': '他動詞使役避免雙重「を」'};
+    var progress = StudyProgress.initial(now).copyWith(
+      pitfallCounts: const {'他動詞使役雙重を': 1},
+      mastery: {
+        'gp-lv5': MasteryRecord(
+          skillId: 'gp-lv5',
+          level: 5,
+          ease: 2.5,
+          intervalDays: 30,
+          dueAt: now,
+          correctCount: 8,
+          wrongCount: 0,
+          lapseCount: 0,
+          lastReviewedAt: now.subtract(const Duration(days: 30)),
+        ),
+      },
+    );
+
+    final diag = WeaknessAnalyzer.analyze(
+      books: const [],
+      units: [_sampleUnit()],
+      progress: progress,
+      now: now,
+      pitfallLabels: labels,
+      pitfallAliases: aliases,
+      drillExists: (id) => id == 'd1',
+    );
+    expect(diag.pitfallStats.single.tag, 'causative_double_o');
+    expect(diag.pitfallStats.single.labelZh, '他動詞使役避免雙重「を」');
+
+    // Answering canonical drill cleanly clears the legacy persisted key.
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'd1',
+        unitId: 'j1-l04',
+        grammarPointId: 'gp-1',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2000,
+        pitfallTag: 'causative_double_o',
+      ),
+      now: now,
+      pitfallAliases: aliases,
+    );
+    expect(progress.pitfallCounts, isEmpty);
+
+    // Same-day second clean recall must NOT bump ease a second time.
+    final firstEase = progress.mastery['gp-1']!.ease;
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'd2',
+        unitId: 'j1-l04',
+        grammarPointId: 'gp-1',
+        correct: true,
+        hesitated: false,
+        usedHint: false,
+        durationMs: 2000,
+      ),
+      now: now.add(const Duration(minutes: 5)),
+    );
+    expect(progress.mastery['gp-1']!.ease, firstEase);
+
+    // Single hint on a Lv.5 (30d) record halves proportionally to 15d, not 2d.
+    progress = MasteryScheduler.applyOutcome(
+      progress: progress,
+      outcome: const DrillOutcome(
+        itemId: 'd1',
+        unitId: 'j1-l04',
+        grammarPointId: 'gp-lv5',
+        correct: true,
+        hesitated: false,
+        usedHint: true,
+        durationMs: 2500,
+      ),
+      now: now,
+    );
+    expect(progress.mastery['gp-lv5']!.intervalDays, 15);
+  });
 }
 
 LessonUnit _sampleUnit() {

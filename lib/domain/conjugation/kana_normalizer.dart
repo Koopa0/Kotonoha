@@ -23,17 +23,21 @@ abstract final class KanaNormalizer {
     'pya': 'ぴゃ', 'pyu': 'ぴゅ', 'pyo': 'ぴょ',
     'jya': 'じゃ', 'jyu': 'じゅ', 'jyo': 'じょ',
     'zya': 'じゃ', 'zyu': 'じゅ', 'zyo': 'じょ',
-    'shi': 'し', 'chi': 'ち', 'tsu': 'つ', 'xtu': 'っ', 'ltu': 'っ',
+    'dya': 'ぢゃ', 'dyu': 'ぢゅ', 'dyo': 'ぢょ',
+    'she': 'しぇ', 'che': 'ちぇ', 'je': 'じぇ',
+    'shi': 'し', 'chi': 'ち', 'tsu': 'つ',
+    'xtu': 'っ', 'ltu': 'っ', 'xtsu': 'っ', 'ltsu': 'っ',
     // 2-char kana
     'ka': 'か', 'ki': 'き', 'ku': 'く', 'ke': 'け', 'ko': 'こ',
     'sa': 'さ', 'si': 'し', 'su': 'す', 'se': 'せ', 'so': 'そ',
     'ta': 'た', 'ti': 'ち', 'tu': 'つ', 'te': 'て', 'to': 'と',
     'na': 'な', 'ni': 'に', 'nu': 'ぬ', 'ne': 'ね', 'no': 'の',
     'ha': 'は', 'hi': 'ひ', 'fu': 'ふ', 'hu': 'ふ', 'he': 'へ', 'ho': 'ほ',
+    'fa': 'ふぁ', 'fi': 'ふぃ', 'fe': 'ふぇ', 'fo': 'ふぉ',
     'ma': 'ま', 'mi': 'み', 'mu': 'む', 'me': 'め', 'mo': 'も',
     'ya': 'や', 'yu': 'ゆ', 'yo': 'よ',
     'ra': 'ら', 'ri': 'り', 'ru': 'る', 're': 'れ', 'ro': 'ろ',
-    'wa': 'わ', 'wo': 'を',
+    'wa': 'わ', 'wi': 'うぃ', 'we': 'うぇ', 'wo': 'を',
     'ga': 'が', 'gi': 'ぎ', 'gu': 'ぐ', 'ge': 'げ', 'go': 'ご',
     'za': 'ざ', 'ji': 'じ', 'zi': 'じ', 'zu': 'ず', 'ze': 'ぜ', 'zo': 'ぞ',
     'da': 'だ', 'di': 'ぢ', 'du': 'づ', 'de': 'で', 'do': 'ど',
@@ -69,8 +73,19 @@ abstract final class KanaNormalizer {
         continue;
       }
 
+      // Avoid greedily consuming `nn` in words like `konnichiwa` / `minna`:
+      // emit `ん` for the first `n` and let the second `n` start `ni`/`na`/etc.
+      if (ch == 'n' && i + 1 < lower.length && lower[i + 1] == 'n') {
+        final afterSecond = i + 2 < lower.length ? lower[i + 2] : '';
+        if (afterSecond.isNotEmpty && 'aiueoy'.contains(afterSecond)) {
+          out.write('ん');
+          i++;
+          continue;
+        }
+      }
+
       var matched = false;
-      for (final len in const [3, 2, 1]) {
+      for (final len in const [4, 3, 2, 1]) {
         if (i + len <= lower.length) {
           final slice = lower.substring(i, i + len);
           final kana = _romajiTable[slice];
@@ -84,13 +99,11 @@ abstract final class KanaNormalizer {
       }
       if (matched) continue;
 
-      // Single `n` followed by a non-vowel/non-y consonant or end of word -> `ん`.
+      // Single `n` followed by a non-vowel/non-y char, space, punctuation, or
+      // end of string -> `ん`.
       if (ch == 'n') {
         final next = i + 1 < lower.length ? lower[i + 1] : '';
-        if (next.isEmpty ||
-            (!'aiueoy'.contains(next) &&
-                next != 'n' &&
-                RegExp('[a-z]').hasMatch(next))) {
+        if (next.isEmpty || (!'aiueoy'.contains(next) && next != 'n')) {
           out.write('ん');
           i++;
           continue;

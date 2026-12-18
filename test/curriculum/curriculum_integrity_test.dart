@@ -272,6 +272,70 @@ void main() {
       );
     }
 
+    // Validate canonical pitfall registry and enforce zero drift against drills.
+    final pitfallDoc = jsonDecode(
+      File('assets/curriculum/pitfalls.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final pitfallRows = (pitfallDoc['pitfalls']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    final registeredPitfalls = <String>{};
+    final registeredAliases = <String>{};
+    final canonicalPattern = RegExp(r'^[a-z][a-z0-9_]*$');
+    for (final row in pitfallRows) {
+      final id = row['id']! as String;
+      final labelZh = row['labelZh']! as String;
+      expect(
+        canonicalPattern.hasMatch(id),
+        isTrue,
+        reason: 'Non-canonical pitfall id: $id',
+      );
+      expect(
+        registeredPitfalls.add(id),
+        isTrue,
+        reason: 'Duplicate pitfall id: $id',
+      );
+      expect(
+        labelZh.trim().isNotEmpty,
+        isTrue,
+        reason: 'Empty labelZh for pitfall: $id',
+      );
+      final aliases = row['legacyAliases'];
+      if (aliases is List<Object?>) {
+        for (final alias in aliases) {
+          final aliasStr = alias! as String;
+          expect(
+            registeredAliases.add(aliasStr),
+            isTrue,
+            reason: 'Duplicate pitfall legacyAlias: $aliasStr',
+          );
+        }
+      }
+    }
+
+    final usedPitfalls = <String>{};
+    for (final unit in units) {
+      for (final drill in unit.drills) {
+        final tag = drill.pitfallTag;
+        if (tag == null) continue;
+        expect(
+          registeredPitfalls.contains(tag),
+          isTrue,
+          reason: 'Drill ${drill.id} uses unregistered pitfallTag: $tag',
+        );
+        usedPitfalls.add(tag);
+      }
+    }
+    expect(
+      registeredAliases.intersection(registeredPitfalls),
+      isEmpty,
+      reason: 'legacyAliases must never collide with canonical pitfall IDs',
+    );
+    expect(
+      registeredPitfalls.difference(usedPitfalls),
+      isEmpty,
+      reason: 'Dead pitfall entries with zero drills',
+    );
+
     // Validate conjugation lexicon and verify every entry conjugates cleanly.
     final lexDoc = jsonDecode(
       File('assets/curriculum/conjugation_lexicon.json').readAsStringSync(),

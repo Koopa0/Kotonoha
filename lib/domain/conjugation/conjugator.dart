@@ -528,6 +528,36 @@ abstract final class Conjugator {
         add(res.fullWritten, entry, form, res.fullWritten, form.shortLabelZh);
         add(res.fullReading, entry, form, res.fullWritten, form.shortLabelZh);
 
+        // Index formal adjective negative alternatives accepted in typing mode
+        // (e.g. `静かではありません`, `高くないです` / `高くありません`).
+        if (entry.wordClass == WordClass.naAdjective) {
+          if (form == ConjugationForm.masen) {
+            final altW = '${entry.written}ではありません';
+            final altR = '${entry.reading}ではありません';
+            add(altW, entry, form, altW, '${form.shortLabelZh}（書面）');
+            add(altR, entry, form, altW, '${form.shortLabelZh}（書面）');
+          } else if (form == ConjugationForm.masendeshita) {
+            final altW = '${entry.written}ではありませんでした';
+            final altR = '${entry.reading}ではありませんでした';
+            add(altW, entry, form, altW, '${form.shortLabelZh}（書面）');
+            add(altR, entry, form, altW, '${form.shortLabelZh}（書面）');
+          }
+        } else if (entry.wordClass == WordClass.iAdjective) {
+          final baseW = entry.isIrregularIi ? 'よ' : _dropLast(entry.written, 1);
+          final baseR = entry.isIrregularIi ? 'よ' : _dropLast(entry.reading, 1);
+          if (form == ConjugationForm.masen) {
+            final altW = '$baseWくありません';
+            final altR = '$baseRくありません';
+            add(altW, entry, form, altW, '${form.shortLabelZh}（書面）');
+            add(altR, entry, form, altW, '${form.shortLabelZh}（書面）');
+          } else if (form == ConjugationForm.masendeshita) {
+            final altW = '$baseWくありませんでした';
+            final altR = '$baseRくありませんでした';
+            add(altW, entry, form, altW, '${form.shortLabelZh}（書面）');
+            add(altR, entry, form, altW, '${form.shortLabelZh}（書面）');
+          }
+        }
+
         // Derived ichidan stems (potential/passive/causative/causativePassive)
         // also conjugate into polite/te/nai/ta chains (e.g. 食べられました).
         if (derivedIchidanForms.contains(form) &&
@@ -572,6 +602,116 @@ abstract final class Conjugator {
       }
     }
     return index;
+  }
+
+  // Ordered longest-first so compound endings (`いませんでした` before `います`)
+  // match accurately without inflating the eager reverse index.
+  static const List<(String suffix, String label)> _teChainSuffixes = [
+    ('いませんでした', 'ていませんでした'),
+    ('もいいですか', 'てもいいですか'),
+    ('はいけません', 'てはいけません'),
+    ('はいけなかった', 'てはいけなかった'),
+    ('はいけない', 'てはいけない'),
+    ('しまいません', 'てしまう（否定）'),
+    ('しまいました', 'てしまいました'),
+    ('しまいます', 'てしまいます'),
+    ('しまった', 'てしまった'),
+    ('しまう', 'てしまう'),
+    ('みませんでした', 'てみる（過去否定）'),
+    ('みました', 'てみました'),
+    ('みます', 'てみます'),
+    ('みません', 'てみる（否定）'),
+    ('みた', 'てみた'),
+    ('みる', 'てみる'),
+    ('おきました', 'ておきました'),
+    ('おきます', 'ておきます'),
+    ('おいた', 'ておいた'),
+    ('おく', 'ておく'),
+    ('いません', 'ていません'),
+    ('いました', 'ていました'),
+    ('います', 'ています'),
+    ('いなかった', 'ていなかった'),
+    ('いない', 'ていない'),
+    ('いた', 'ていた'),
+    ('いる', 'ている'),
+    ('ください', 'てください'),
+    ('もいいです', 'てもいいです'),
+    ('もいい', 'てもいい'),
+    ('から', 'てから'),
+  ];
+
+  static const List<(String suffix, String label)> _taChainSuffixes = [
+    ('ことがありませんでした', 'たことがありませんでした'),
+    ('ことがありません', 'たことがありません'),
+    ('ことがあります', 'たことがあります'),
+    ('ことがある', 'たことがある'),
+    ('ことのない', 'たことがない'),
+    ('ことはない', 'たことがない'),
+    ('ら', 'たら（條件）'),
+    ('り', 'たり（列舉）'),
+  ];
+
+  /// Looks up [query] in [index], falling back to longest-match stripping of
+  /// high-frequency `て`/`た` auxiliary chains (including on derived stems such
+  /// as `待たされています`, `食べられています`, `書いてください`, `行ったことがあります`).
+  static List<ReverseConjugationMatch> lookupReverse(
+    Map<String, List<ReverseConjugationMatch>> index,
+    String query,
+  ) {
+    final normalized = KanaNormalizer.normalize(query);
+    if (normalized.isEmpty) return const [];
+
+    final direct = index[normalized];
+    if (direct != null && direct.isNotEmpty) return direct;
+
+    final derived = <ReverseConjugationMatch>[];
+    final seen = <String>{};
+
+    void trySuffixTable(
+      List<(String suffix, String label)> table,
+      ConjugationForm requiredForm,
+    ) {
+      for (final (suffix, chainLabel) in table) {
+        if (normalized.length <= suffix.length ||
+            !normalized.endsWith(suffix)) {
+          continue;
+        }
+        final base = normalized.substring(0, normalized.length - suffix.length);
+        final candidates = index[base];
+        if (candidates == null) continue;
+        for (final match in candidates) {
+          if (!match.entry.wordClass.isVerb) continue;
+          final isBaseForm = match.form == requiredForm;
+          final isDerivedChain =
+              requiredForm == ConjugationForm.te &&
+              (match.formLabelZh.endsWith('・て形'));
+          final isDerivedTaChain =
+              requiredForm == ConjugationForm.ta &&
+              (match.formLabelZh.endsWith('・た形'));
+          if (!isBaseForm && !isDerivedChain && !isDerivedTaChain) continue;
+          final label = isBaseForm
+              ? chainLabel
+              : '${match.formLabelZh.replaceFirst(RegExp(r'・[てた]形$'), '')}・$chainLabel';
+          final dedup = '${match.entry.id}|$label';
+          if (!seen.add(dedup)) continue;
+          derived.add(
+            ReverseConjugationMatch(
+              entry: match.entry,
+              form: match.form,
+              matchedSurface: '${match.matchedSurface}$suffix',
+              formLabelZh: label,
+            ),
+          );
+        }
+        if (derived.isNotEmpty) return;
+      }
+    }
+
+    trySuffixTable(_teChainSuffixes, ConjugationForm.te);
+    if (derived.isEmpty) {
+      trySuffixTable(_taChainSuffixes, ConjugationForm.ta);
+    }
+    return derived;
   }
 
   static String _lastChar(String s) => s.substring(s.length - 1);

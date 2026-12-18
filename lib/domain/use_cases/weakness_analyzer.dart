@@ -108,6 +108,9 @@ abstract final class WeaknessAnalyzer {
     required List<LessonUnit> units,
     required StudyProgress progress,
     required DateTime now,
+    Map<String, String> pitfallLabels = const {},
+    Map<String, String> pitfallAliases = const {},
+    bool Function(String itemId)? drillExists,
   }) {
     final unitById = {for (final u in units) u.id: u};
     final activeIds = progress.activeUnitIds.toSet();
@@ -211,7 +214,13 @@ abstract final class WeaknessAnalyzer {
         // Ignore unrecognized legacy or malformed bucket keys.
       }
     }
-    conjugationCells.sort((a, b) => a.accuracy.compareTo(b.accuracy));
+    conjugationCells.sort((a, b) {
+      final accCmp = a.accuracy.compareTo(b.accuracy);
+      if (accCmp != 0) return accCmp;
+      final wcCmp = a.wordClass.index.compareTo(b.wordClass.index);
+      if (wcCmp != 0) return wcCmp;
+      return a.form.index.compareTo(b.form.index);
+    });
 
     final tagDrillCounts = <String, int>{};
     for (final unit in units) {
@@ -222,13 +231,24 @@ abstract final class WeaknessAnalyzer {
         }
       }
     }
-    final pitfallStats = <PitfallStat>[];
+    // Fold any legacy persisted pitfall keys (kebab-case / CJK / renamed)
+    // onto canonical IDs so upgrades never drop learner history.
+    final canonicalCounts = <String, int>{};
     for (final entry in progress.pitfallCounts.entries) {
       if (entry.value <= 0) continue;
+      final canonicalKey = pitfallAliases[entry.key] ?? entry.key;
+      canonicalCounts[canonicalKey] =
+          (canonicalCounts[canonicalKey] ?? 0) + entry.value;
+    }
+    final pitfallStats = <PitfallStat>[];
+    for (final entry in canonicalCounts.entries) {
       pitfallStats.add(
         PitfallStat(
           tag: entry.key,
-          labelZh: friendlyPitfallLabel(entry.key),
+          labelZh: friendlyPitfallLabel(
+            entry.key,
+            pitfallLabels: pitfallLabels,
+          ),
           missCount: entry.value,
           drillCount: tagDrillCounts[entry.key] ?? 0,
         ),
@@ -239,6 +259,11 @@ abstract final class WeaknessAnalyzer {
     final todayKey = StudyProgress.dateKeyOf(now);
     final todayAnswered = progress.dailyActivity[todayKey]?.answeredCount ?? 0;
     final streak = _computeStreak(progress.dailyActivity, now);
+    final unresolvedCount = drillExists == null
+        ? progress.unresolvedMistakes.length
+        : progress.unresolvedMistakes
+              .where((m) => drillExists(m.itemId))
+              .length;
 
     return MasteryDiagnostics(
       bookCoverages: List<BookCoverage>.unmodifiable(bookCoverages),
@@ -251,32 +276,22 @@ abstract final class WeaknessAnalyzer {
       weakPoints: List<WeakGrammarPoint>.unmodifiable(weakPoints.take(8)),
       pitfallStats: List<PitfallStat>.unmodifiable(pitfallStats.take(6)),
       dueGrammarCount: dueCount,
-      unresolvedMistakeCount: progress.unresolvedMistakes.length,
+      unresolvedMistakeCount: unresolvedCount,
       totalAnsweredToday: todayAnswered,
       streakDays: streak,
     );
   }
 
-  /// Human-readable Traditional Chinese labels for common tagged pitfalls.
-  static String friendlyPitfallLabel(String tag) {
-    const known = <String, String>{
-      'wa_mo_overlap': '助詞「も」覆蓋「は」，不可疊用「はも」',
-      'self_san': '自我介紹不可對自己加「さん」',
-      'iku_te_exception': '「行く」て形特例：行って（非 行いて）',
-      'nai_u_to_wa': '五段「う」結尾ない形變「わ」（買わない）',
-      'aru_nai_exception': '「ある」否定為「ない」（非 あらない）',
-      'kuru_nai_reading': '「来る」ない形讀作「こない」（非 きない）',
-      'relative_time_no_ni': '相對時間（今日／明日／毎日）不加「に」',
-      'aruite_no_de': '「歩いて」本身是動詞形態，不加「で」',
-      'hitori_de': '「一人で」固定用「で」，不用「と」',
-      'ga_object_skill': '能力／好惡／所有（好き・上手・分かる）對象用「が」',
-      'i_adj_no_da': 'い形容詞普通形絕不加「だ」',
-      'to_no_volition': '條件「と」後不可接意志、命令或「てください」',
-      'causative_double_o': '他動詞使役避免雙重「を」，被使役者改用「に」',
-      'passive_ni_agent': '受身句動作來源用「に」（不用「を」）',
-      'transitivity_teiru_tearu': '自動詞「ている」vs 他動詞「てある」狀態區分',
-    };
-    return known[tag] ?? tag.replaceAll('_', ' ');
+  /// Resolves a Traditional Chinese diagnostic label from the curriculum
+  /// registry (`assets/curriculum/pitfalls.json`), falling back gracefully when
+  /// tests or legacy snapshots omit registry entries.
+  static String friendlyPitfallLabel(
+    String tag, {
+    Map<String, String> pitfallLabels = const {},
+  }) {
+    final registered = pitfallLabels[tag];
+    if (registered != null && registered.isNotEmpty) return registered;
+    return tag.replaceAll(RegExp('[_-]'), ' ');
   }
 
   static int _computeStreak(Map<String, DailyActivity> daily, DateTime now) {
@@ -284,13 +299,13 @@ abstract final class WeaknessAnalyzer {
     var cursor = DateTime(now.year, now.month, now.day);
     // Allow counting from yesterday if the learner has not started today yet.
     if (!(daily[StudyProgress.dateKeyOf(cursor)]?.hasActivity ?? false)) {
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     while (true) {
       final key = StudyProgress.dateKeyOf(cursor);
       if (!(daily[key]?.hasActivity ?? false)) break;
       streak++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     }
     return streak;
   }

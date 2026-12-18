@@ -147,7 +147,7 @@ class SkeletonExample {
   final String noteZh;
 }
 
-/// Common Taiwan-Mandarin interference mistake and correction.
+/// Common Mandarin-interference mistake and correction.
 class PitfallNote {
   const PitfallNote({
     required this.wrong,
