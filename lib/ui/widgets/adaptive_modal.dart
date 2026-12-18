@@ -48,21 +48,22 @@ Future<T?> showAdaptiveModal<T>({
             maxWidth: maxWidth,
             maxHeight: clampedHeight,
           ),
-          child: Stack(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 14),
-                child: Builder(builder: builder),
-              ),
-              Positioned(
-                top: 10,
-                right: 10,
-                child: IconButton(
-                  tooltip: '關閉',
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                  icon: const Icon(Icons.close_rounded, size: 20),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 6, 8, 0),
+                  child: IconButton(
+                    tooltip: '關閉',
+                    onPressed: () => Navigator.of(dialogCtx).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
                 ),
               ),
+              Flexible(child: Builder(builder: builder)),
             ],
           ),
         ),

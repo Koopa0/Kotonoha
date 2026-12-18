@@ -258,7 +258,7 @@ class _AppShellState extends State<AppShell> {
             ],
             Expanded(
               key: _tabContentKey,
-              child: IndexedStack(
+              child: _WashiTabSwitcher(
                 index: selectedIdx,
                 children: [
                   TodayScreen(
@@ -374,6 +374,9 @@ class _AppShellState extends State<AppShell> {
               ],
             ),
             const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.servicesSubmenu,
+            ),
+            const PlatformProvidedMenuItem(
               type: PlatformProvidedMenuItemType.hide,
             ),
             const PlatformProvidedMenuItem(
@@ -436,8 +439,94 @@ class _AppShellState extends State<AppShell> {
             ),
           ],
         ),
+        const PlatformMenu(
+          label: '檢視',
+          menus: [
+            PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.toggleFullScreen,
+            ),
+          ],
+        ),
+        const PlatformMenu(
+          label: '視窗',
+          menus: [
+            PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.minimizeWindow,
+            ),
+            PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.zoomWindow,
+            ),
+            PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.arrangeWindowsInFront,
+            ),
+          ],
+        ),
       ],
       child: withShortcuts,
+    );
+  }
+}
+
+class _WashiTabSwitcher extends StatefulWidget {
+  const _WashiTabSwitcher({required this.index, required this.children});
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<_WashiTabSwitcher> createState() => _WashiTabSwitcherState();
+}
+
+class _WashiTabSwitcherState extends State<_WashiTabSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curved;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+      value: 1,
+    );
+    _curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _opacity = Tween<double>(begin: 0.72, end: 1).animate(_curved);
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.012),
+      end: Offset.zero,
+    ).animate(_curved);
+  }
+
+  @override
+  void didUpdateWidget(_WashiTabSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1;
+      } else {
+        unawaited(_controller.forward(from: 0));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(
+        position: _slide,
+        child: IndexedStack(index: widget.index, children: widget.children),
+      ),
     );
   }
 }
@@ -487,7 +576,9 @@ class _RailUtilityFooter extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: '偏好設定與備份（⌘,）',
+            tooltip: defaultTargetPlatform == TargetPlatform.macOS
+                ? '偏好設定與備份（⌘,）'
+                : '偏好設定與備份（Ctrl+,）',
             onPressed: onOpenSettings,
             icon: Icon(
               Icons.settings_outlined,
@@ -525,7 +616,9 @@ class _RailUtilityFooter extends StatelessWidget {
           _SidebarActionRow(
             icon: Icons.settings_outlined,
             label: '設定',
-            trailingHint: '⌘,',
+            trailingHint: defaultTargetPlatform == TargetPlatform.macOS
+                ? '⌘,'
+                : 'Ctrl+,',
             active: false,
             onTap: onOpenSettings,
           ),
@@ -581,10 +674,7 @@ class _SidebarActionRow extends StatelessWidget {
             if (trailingHint != null)
               Text(
                 trailingHint!,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
-                ),
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
               ),
           ],
         ),
@@ -621,7 +711,7 @@ class _RailBrandHeader extends StatelessWidget {
                 style: KotonohaTheme.jpTextStyle(
                   context,
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: scheme.primary,
                 ),
               ),
@@ -661,7 +751,7 @@ class _RailBrandHeader extends StatelessWidget {
                       style: KotonohaTheme.jpTextStyle(
                         context,
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: scheme.primary,
                       ),
                     ),
@@ -727,13 +817,13 @@ class _RailBrandHeader extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '⌘K',
+                        defaultTargetPlatform == TargetPlatform.macOS
+                            ? '⌘K'
+                            : 'Ctrl+K',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: scheme.onSurfaceVariant.withValues(
-                            alpha: 0.75,
-                          ),
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                     ],

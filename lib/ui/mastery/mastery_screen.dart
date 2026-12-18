@@ -147,12 +147,17 @@ class _MasteryScreenState extends State<MasteryScreen> {
                           color: scheme.primary,
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        '已納入 ${cov.studyingUnits + cov.completedUnits}/${cov.totalUnits} 課 · 熟練 ${cov.masteredGrammarPoints}/${cov.totalGrammarPoints}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: scheme.onSurfaceVariant,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '已納入 ${cov.studyingUnits + cov.completedUnits}/${cov.totalUnits} 課 · 熟練 ${cov.masteredGrammarPoints}/${cov.totalGrammarPoints}',
+                          textAlign: TextAlign.end,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ],
@@ -269,6 +274,14 @@ class _MasteryScreenState extends State<MasteryScreen> {
                       unawaited(
                         Navigator.of(context).push(DrillScreen.route(plan)),
                       );
+                    } else {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text('目前為安靜模式，這組練習只含聽力題。關閉安靜模式即可開始。'),
+                          ),
+                        );
                     }
                   },
                   child: const Text('練 3 題'),
@@ -327,6 +340,14 @@ class _MasteryScreenState extends State<MasteryScreen> {
                       unawaited(
                         Navigator.of(context).push(DrillScreen.route(plan)),
                       );
+                    } else {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text('目前為安靜模式，待溫習清單只含聽力題。關閉安靜模式即可開始。'),
+                          ),
+                        );
                     }
                   },
                   child: const Text('一鍵溫習 →'),

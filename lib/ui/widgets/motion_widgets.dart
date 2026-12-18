@@ -33,6 +33,14 @@ class _ShakeOnTriggerState extends State<ShakeOnTrigger>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
   void didUpdateWidget(ShakeOnTrigger oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.trigger && widget.trigger) {
@@ -88,7 +96,17 @@ class _SoundWaveIndicatorState extends State<SoundWaveIndicator>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     );
-    if (widget.active) _controller.repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableMotion = MediaQuery.disableAnimationsOf(context);
+    if (widget.active && !disableMotion && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if ((!widget.active || disableMotion) && _controller.isAnimating) {
+      _controller.stop();
+    }
   }
 
   @override
@@ -167,7 +185,9 @@ class WeeklyRhythmStrip extends StatelessWidget {
                 right: i == activeDays.length - 1 ? 0 : 5,
               ),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 240),
                 width: i == activeDays.length - 1 ? 7.5 : 5.5,
                 height: i == activeDays.length - 1 ? 7.5 : 5.5,
                 decoration: BoxDecoration(
@@ -178,9 +198,7 @@ class WeeklyRhythmStrip extends StatelessWidget {
                             : scheme.primary)
                       : Colors.transparent,
                   border: Border.all(
-                    color: activeDays[i]
-                        ? Colors.transparent
-                        : palette.hairline,
+                    color: activeDays[i] ? Colors.transparent : scheme.outline,
                     width: 1.2,
                   ),
                 ),
@@ -215,6 +233,7 @@ class DailyGoalRing extends StatelessWidget {
 
     return Semantics(
       label: '今日進度 $done / $goal 題',
+      excludeSemantics: true,
       child: RepaintBoundary(
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(begin: 0, end: fraction),
@@ -229,16 +248,22 @@ class DailyGoalRing extends StatelessWidget {
               child: CustomPaint(
                 painter: _ArcRingPainter(
                   value: value,
-                  trackColor: palette.hairline,
+                  trackColor: scheme.outline,
                   fillColor: reached ? palette.komorebi : scheme.primary,
                 ),
                 child: Center(
-                  child: Text(
-                    '$done',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: reached ? palette.komorebi : scheme.onSurface,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '$done',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: reached ? palette.komorebi : scheme.onSurface,
+                        ),
+                      ),
                     ),
                   ),
                 ),

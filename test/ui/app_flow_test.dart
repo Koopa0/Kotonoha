@@ -10,6 +10,7 @@ import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/main.dart';
 import 'package:kotonoha/ui/course/course_screen.dart';
+import 'package:kotonoha/ui/practice/practice_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/fake_preferences_service.dart';
@@ -214,6 +215,8 @@ void main() {
       // Example-first progressive disclosure: pitfall tip visible immediately;
       // deep nuance expands on tap.
       expect(find.textContaining('發音一律唸作 wa'), findsOneWidget);
+      await tester.ensureVisible(find.text('展開語感解說與更多例句'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('展開語感解說與更多例句'));
       await tester.pumpAndSettle();
       expect(find.textContaining('標示句子的主題'), findsOneWidget);
@@ -287,7 +290,7 @@ void main() {
       expect(find.text('本輪完成'), findsOneWidget);
       expect(find.text('100%'), findsOneWidget);
 
-      await tester.tap(find.text('回到首頁'));
+      await tester.tap(find.text('返回'));
       await tester.pumpAndSettle();
 
       // Tab 4: Progress & Settings — switch palette to Aizome Indigo & Dark
@@ -371,6 +374,16 @@ void main() {
     // Cross-unit contrast packs now live cleanly in the dedicated '練習' tab
     await tester.tap(find.text('練習'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('は・が・も・の'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(PracticeScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('は・が・も・の'), findsOneWidget);
   });
 

@@ -56,6 +56,8 @@ class CourseViewModel extends ChangeNotifier {
     _progressRepo.addListener(_onChanged);
   }
 
+  static const int maxSearchResults = 30;
+
   final CurriculumRepository _curriculum;
   final StudyProgressRepository _progressRepo;
   final SettingsRepository? _settingsRepo;
@@ -87,12 +89,15 @@ class CourseViewModel extends ChangeNotifier {
     }
 
     for (final entry in _curriculum.lexicon) {
-      if (reverseEntryIds.contains(entry.id)) continue;
       final w = entry.written.toLowerCase();
       final r = entry.reading.toLowerCase();
       final m = entry.meaningZh.toLowerCase();
+      // Exact dictionary-form matches outrank reverse-deconjugated collisions
+      // (e.g. `入れる` and `できる` stay above `入る` / `する` potential forms).
       if (w == q || r == q) {
-        scored.add((LexiconSearchHit(entry), 100));
+        scored.add((LexiconSearchHit(entry), 115));
+      } else if (reverseEntryIds.contains(entry.id)) {
+        continue;
       } else if (w.startsWith(q) || r.startsWith(q) || m == q) {
         scored.add((LexiconSearchHit(entry), 85));
       } else if (w.contains(q) || r.contains(q) || m.contains(q)) {
@@ -126,7 +131,10 @@ class CourseViewModel extends ChangeNotifier {
       }
     }
     scored.sort((a, b) => b.$2.compareTo(a.$2));
-    return scored.take(30).map((e) => e.$1).toList(growable: false);
+    return scored
+        .take(maxSearchResults)
+        .map((e) => e.$1)
+        .toList(growable: false);
   }
 
   /// Composes a cross-unit confusion drill pack honoring quiet mode.

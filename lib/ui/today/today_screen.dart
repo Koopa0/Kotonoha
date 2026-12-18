@@ -10,6 +10,7 @@ import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/use_cases/weakness_analyzer.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
+import 'package:kotonoha/ui/learn/lesson_lab_builder.dart';
 import 'package:kotonoha/ui/learn/lesson_learn_screen.dart';
 import 'package:kotonoha/ui/mastery/settings_sheet.dart';
 import 'package:kotonoha/ui/sprint/sprint_setup_sheet.dart';
@@ -68,38 +69,61 @@ class _TodayScreenState extends State<TodayScreen> {
     unawaited(Navigator.of(context).push(LessonLearnScreen.route(unit)));
   }
 
+  void _notifyEmptyQuiet() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('目前為安靜模式，這組練習只含聽力題。關閉安靜模式即可開始。')),
+      );
+  }
+
   void _startMicroPractice(LessonUnit unit) {
     HapticFeedback.selectionClick();
     final plan = _vm.composeMicroPractice(unit);
-    if (plan.items.isEmpty) return;
+    if (plan.items.isEmpty) {
+      _notifyEmptyQuiet();
+      return;
+    }
     unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
   void _startWarmup(LessonUnit unit) {
     HapticFeedback.selectionClick();
     final plan = _vm.composeUnitWarmup(unit);
-    if (plan.items.isEmpty) return;
+    if (plan.items.isEmpty) {
+      _notifyEmptyQuiet();
+      return;
+    }
     unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
   void _startPitfall(PitfallStat pitfall) {
     HapticFeedback.selectionClick();
     final plan = _vm.composePitfallSession(pitfall);
-    if (plan.items.isEmpty) return;
+    if (plan.items.isEmpty) {
+      _notifyEmptyQuiet();
+      return;
+    }
     unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
   void _startLightReview() {
     HapticFeedback.selectionClick();
     final plan = _vm.composeLightReview();
-    if (plan.items.isEmpty) return;
+    if (plan.items.isEmpty) {
+      _notifyEmptyQuiet();
+      return;
+    }
     unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
   void _startMistakes() {
     HapticFeedback.selectionClick();
     final plan = _vm.composeMistakeReview();
-    if (plan.items.isEmpty) return;
+    if (plan.items.isEmpty) {
+      _notifyEmptyQuiet();
+      return;
+    }
     unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
@@ -184,6 +208,12 @@ class _TodayScreenState extends State<TodayScreen> {
               padding: const EdgeInsets.fromLTRB(36, 26, 36, 40),
               children: [
                 header,
+                if (s.recoveredFromCorruptData) ...[
+                  const SizedBox(height: 16),
+                  _CorruptRecoveryBanner(
+                    onDismiss: _vm.dismissCorruptDataWarning,
+                  ),
+                ],
                 if (s.hasSaveError) ...[
                   const SizedBox(height: 16),
                   _SaveErrorBanner(onRetry: () => unawaited(_vm.retrySave())),
@@ -227,6 +257,12 @@ class _TodayScreenState extends State<TodayScreen> {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
             children: [
               header,
+              if (s.recoveredFromCorruptData) ...[
+                const SizedBox(height: 14),
+                _CorruptRecoveryBanner(
+                  onDismiss: _vm.dismissCorruptDataWarning,
+                ),
+              ],
               if (s.hasSaveError) ...[
                 const SizedBox(height: 14),
                 _SaveErrorBanner(onRetry: () => unawaited(_vm.retrySave())),
@@ -295,11 +331,27 @@ class _StudioGreetingBar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(
-                goalReached
-                    ? '$greetingZh · 今日已完成 $answeredToday 題'
-                    : '$greetingZh · 今日 $answeredToday / $dailyGoal 題',
-                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+              Wrap(
+                spacing: 0,
+                runSpacing: 2,
+                children: [
+                  Text(
+                    '$greetingZh · ',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    goalReached
+                        ? '今日已完成 $answeredToday 題'
+                        : '今日 $answeredToday / $dailyGoal 題',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -355,7 +407,9 @@ class _FocusLessonCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     final resuming = savedCardIndex > 0;
-    final totalCards = unit.grammarPoints.length + 4;
+    final hasLab =
+        buildLessonLabData(unit, context.read<CurriculumRepository>()) != null;
+    final totalCards = unit.grammarPoints.length + (hasLab ? 5 : 4);
     final leadExample = unit.skeleton.examples.isNotEmpty
         ? unit.skeleton.examples.first
         : null;
@@ -373,18 +427,22 @@ class _FocusLessonCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                resuming
-                    ? '接著上次 · ${unit.code} · 第 ${savedCardIndex + 1}/$totalCards 張'
-                    : '目前學習 · ${unit.code}',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: scheme.primary,
+              Expanded(
+                child: Text(
+                  resuming
+                      ? '接著上次 · ${unit.code} · 第 ${savedCardIndex + 1}/$totalCards 張'
+                      : '目前學習 · ${unit.code}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: scheme.primary,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: onChangeUnit,
                 borderRadius: BorderRadius.circular(8),
@@ -735,6 +793,38 @@ class _QuietCueStrip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CorruptRecoveryBanner extends StatelessWidget {
+  const _CorruptRecoveryBanner({required this.onDismiss});
+
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = KotonohaPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: palette.warningSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.warningTone),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.history_rounded, color: palette.warningTone, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '偵測到本機進度檔格式異常，已保留原始備份並先重置為乾淨狀態',
+              style: TextStyle(fontSize: 13, color: palette.warningTone),
+            ),
+          ),
+          TextButton(onPressed: onDismiss, child: const Text('知道了')),
+        ],
       ),
     );
   }

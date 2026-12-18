@@ -66,7 +66,7 @@ void main() {
         fullSentence: '先生[せんせい]は 学生[がくせい]に 毎日[まいにち] 日記[にっき]を 書[か]かせます。',
         explanationZh: '他動詞使役句中，被使役者固定用助詞「に」。',
         ttsText: '先生は学生に毎日日記を書かせます。',
-        pitfallTag: '他動詞使役雙重を',
+        pitfallTag: 'causative_double_o',
       );
 
       const altBuildDrill = BuildSentenceDrill(
@@ -119,7 +119,7 @@ void main() {
       await tester.tap(find.text('確認兩格答案'));
       await tester.pumpAndSettle();
       expect(find.textContaining('被使役者助詞選對了'), findsOneWidget);
-      expect(progressRepo.progress.pitfallCounts['他動詞使役雙重を'], 1);
+      expect(progressRepo.progress.pitfallCounts['causative_double_o'], 1);
 
       // Advance to BuildSentenceDrill and submit curated natural alternative order
       await tester.tap(find.text('下一題'));

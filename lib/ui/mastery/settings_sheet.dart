@@ -8,6 +8,7 @@ import 'package:kotonoha/data/repositories/curriculum_repository.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/data/services/snapshot_file_port.dart';
+import 'package:kotonoha/data/services/speech_playback_scope.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
@@ -41,7 +42,14 @@ class SettingsSheet extends StatefulWidget {
 
 class _SettingsSheetState extends State<SettingsSheet> {
   MasteryViewModel? _ownedVm;
+  late final SpeechPlaybackScope _speechScope;
   bool _testingSpeech = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _speechScope = SpeechPlaybackScope(context.read<SpeechService>());
+  }
 
   MasteryViewModel get _vm {
     if (widget.masteryVm != null) return widget.masteryVm!;
@@ -55,6 +63,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
 
   @override
   void dispose() {
+    unawaited(_speechScope.dispose());
     _ownedVm?.dispose();
     super.dispose();
   }
@@ -72,15 +81,20 @@ class _SettingsSheetState extends State<SettingsSheet> {
   }
 
   Future<void> _testSpeech(BuildContext context) async {
-    final speech = context.read<SpeechService>();
     final speed = context.read<SettingsRepository>().settings.speechSpeed;
-    setState(() => _testingSpeech = true);
-    await speech.setRate(speed.ttsRate);
-    final outcome = await speech.play('ちょっと待ってください。');
-    if (!context.mounted) return;
-    setState(() => _testingSpeech = false);
+    final messenger = ScaffoldMessenger.of(context);
+    final outcome = await _speechScope.play(
+      'ちょっと待ってください。',
+      rate: speed.ttsRate,
+      onStateChanged: (speaking, _) {
+        if (mounted) {
+          setState(() => _testingSpeech = speaking);
+        }
+      },
+    );
+    if (!mounted || outcome == null) return;
     if (outcome != SpeechPlaybackResult.played) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(content: Text('目前裝置暫時無法播放日語語音，可開啟安靜模式專心文字練習')),
       );
     }
@@ -186,295 +200,312 @@ class _SettingsSheetState extends State<SettingsSheet> {
     return AdaptiveSheetContainer(
       snapSizes: const [0.65, 0.82, 0.92],
       builder: (context, scrollController) {
-        return SafeArea(
-          top: false,
-          child: ListView(
-            controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(22, 6, 22, 28),
-            children: [
-              Text(
-                '偏好設定與備份',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // 1. 學習偏好
-              const _SectionGroupHeader('學習偏好'),
-              const SizedBox(height: 10),
-              const _Label('每日輕量目標'),
-              const SizedBox(height: 8),
-              SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 3, label: Text('3 題')),
-                  ButtonSegment(value: 5, label: Text('5 題')),
-                  ButtonSegment(value: 10, label: Text('10 題')),
-                ],
-                selected: {s.dailyGoal},
-                onSelectionChanged: (sel) => unawaited(
-                  settingsRepo.update(s.copyWith(dailyGoal: sel.first)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              const _Label('練習時振假名'),
-              const SizedBox(height: 8),
-              SegmentedButton<FuriganaPreference>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: FuriganaPreference.always,
-                    label: Text('全程顯示'),
-                  ),
-                  ButtonSegment(
-                    value: FuriganaPreference.hiddenInDrill,
-                    label: Text('點漢字才看'),
-                  ),
-                  ButtonSegment(
-                    value: FuriganaPreference.off,
-                    label: Text('關閉'),
-                  ),
-                ],
-                selected: {s.furigana},
-                onSelectionChanged: (sel) => unawaited(
-                  settingsRepo.update(s.copyWith(furigana: sel.first)),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('活用題預設使用日文鍵盤手打'),
-                subtitle: const Text('支援日文輸入法與羅馬拼音轉換（作答中仍可隨時切換）'),
-                value: s.preferTypingForConjugation,
-                onChanged: (v) => unawaited(
-                  settingsRepo.update(
-                    s.copyWith(preferTypingForConjugation: v),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              const _Label('已有日文基礎？快速切換起始課別'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ActionChip(
-                    label: const Text('從 J2 (L06) 開始'),
-                    onPressed: () => unawaited(
-                      _confirmJumpStart(
-                        context,
-                        label: 'J2 (L06)',
-                        targetOrder: 6,
-                      ),
-                    ),
-                  ),
-                  ActionChip(
-                    label: const Text('從 J3 (L11) 開始'),
-                    onPressed: () => unawaited(
-                      _confirmJumpStart(
-                        context,
-                        label: 'J3 (L11)',
-                        targetOrder: 11,
-                      ),
-                    ),
-                  ),
-                  ActionChip(
-                    label: const Text('從 J4 (L21) 開始'),
-                    onPressed: () => unawaited(
-                      _confirmJumpStart(
-                        context,
-                        label: 'J4 (L21)',
-                        targetOrder: 21,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const Divider(height: 30),
-
-              // 2. 聲音與朗讀
-              const _SectionGroupHeader('聲音與朗讀'),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('安靜模式（捷運友善）'),
-                subtitle: const Text('關閉語音播放並自動略過聽力題，隨時可於頁首切換'),
-                value: s.quietMode,
-                onChanged: (v) =>
-                    unawaited(settingsRepo.update(s.copyWith(quietMode: v))),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const _Label('日語語音速度（TTS）'),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: _testingSpeech
-                        ? null
-                        : () => unawaited(_testSpeech(context)),
-                    icon: Icon(
-                      _testingSpeech
-                          ? Icons.graphic_eq_rounded
-                          : Icons.volume_up_rounded,
-                      size: 16,
-                    ),
-                    label: Text(_testingSpeech ? '試聽中…' : '試聽一句'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              SegmentedButton<SpeechSpeed>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: SpeechSpeed.normal,
-                    label: Text('1.0x 常速'),
-                  ),
-                  ButtonSegment(
-                    value: SpeechSpeed.slow,
-                    label: Text('0.75x 慢速'),
-                  ),
-                ],
-                selected: {s.speechSpeed},
-                onSelectionChanged: (sel) => unawaited(
-                  settingsRepo.update(s.copyWith(speechSpeed: sel.first)),
-                ),
-              ),
-
-              const Divider(height: 30),
-
-              // 3. 外觀與色盤
-              const _SectionGroupHeader('外觀與色盤'),
-              const SizedBox(height: 10),
-              const _Label('明暗模式'),
-              const SizedBox(height: 8),
-              SegmentedButton<AppThemePreference>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: AppThemePreference.system,
-                    label: Text('跟隨系統'),
-                  ),
-                  ButtonSegment(
-                    value: AppThemePreference.light,
-                    label: Text('淺色'),
-                  ),
-                  ButtonSegment(
-                    value: AppThemePreference.dark,
-                    label: Text('深色'),
-                  ),
-                ],
-                selected: {s.theme},
-                onSelectionChanged: (sel) => unawaited(
-                  settingsRepo.update(s.copyWith(theme: sel.first)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              const _Label('色盤主題'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  for (final preset in PalettePreset.values) ...[
-                    Expanded(
-                      child: _PaletteTile(
-                        preset: preset,
-                        selected: s.palette == preset,
-                        onTap: () => unawaited(
-                          settingsRepo.update(s.copyWith(palette: preset)),
-                        ),
-                      ),
-                    ),
-                    if (preset != PalettePreset.values.last)
-                      const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-
-              const Divider(height: 30),
-
-              // 4. 本機資料與備份
-              const _SectionGroupHeader('資料管理與備份'),
-              const SizedBox(height: 6),
-              Text(
-                kIsWeb
-                    ? '學習進度與偏好設定儲存在目前瀏覽器本機（不經雲端）。跨裝置同步或清除瀏覽器資料前，請先匯出 JSON 備份。'
-                    : '100% 離線儲存於本機裝置，無帳號與雲端追蹤。支援單檔 JSON 匯出與 SHA-256 校驗還原。',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => unawaited(_handleExport(context)),
-                      icon: const Icon(Icons.upload_file_rounded, size: 18),
-                      label: const Text('匯出備份'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => unawaited(_handleImport(context)),
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('還原備份'),
-                    ),
-                  ),
-                ],
-              ),
-
-              const Divider(height: 30),
-
-              // 5. 快捷鍵參考與危險操作
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: palette.hairline, width: 0.8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        return ScaffoldMessenger(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: Builder(
+              builder: (sheetCtx) => SafeArea(
+                top: false,
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(22, 6, 22, 28),
                   children: [
                     Text(
-                      '桌面鍵盤快捷鍵',
+                      '偏好設定與備份',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: scheme.onSurface,
                       ),
                     ),
+                    const SizedBox(height: 18),
+
+                    // 1. 學習偏好
+                    const _SectionGroupHeader('學習偏好'),
+                    const SizedBox(height: 10),
+                    const _Label('每日輕量目標'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<int>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 3, label: Text('3 題')),
+                        ButtonSegment(value: 5, label: Text('5 題')),
+                        ButtonSegment(value: 10, label: Text('10 題')),
+                      ],
+                      selected: {s.dailyGoal},
+                      onSelectionChanged: (sel) => unawaited(
+                        settingsRepo.update(s.copyWith(dailyGoal: sel.first)),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const _Label('練習時振假名'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<FuriganaPreference>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: FuriganaPreference.always,
+                          label: Text('全程顯示'),
+                        ),
+                        ButtonSegment(
+                          value: FuriganaPreference.hiddenInDrill,
+                          label: Text('點漢字才看'),
+                        ),
+                        ButtonSegment(
+                          value: FuriganaPreference.off,
+                          label: Text('關閉'),
+                        ),
+                      ],
+                      selected: {s.furigana},
+                      onSelectionChanged: (sel) => unawaited(
+                        settingsRepo.update(s.copyWith(furigana: sel.first)),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('活用題預設使用日文鍵盤手打'),
+                      subtitle: const Text('支援日文輸入法與羅馬拼音轉換（作答中仍可隨時切換）'),
+                      value: s.preferTypingForConjugation,
+                      onChanged: (v) => unawaited(
+                        settingsRepo.update(
+                          s.copyWith(preferTypingForConjugation: v),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const _Label('已有日文基礎？快速切換起始課別'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ActionChip(
+                          label: const Text('從 J2 (L06) 開始'),
+                          onPressed: () => unawaited(
+                            _confirmJumpStart(
+                              context,
+                              label: 'J2 (L06)',
+                              targetOrder: 6,
+                            ),
+                          ),
+                        ),
+                        ActionChip(
+                          label: const Text('從 J3 (L11) 開始'),
+                          onPressed: () => unawaited(
+                            _confirmJumpStart(
+                              context,
+                              label: 'J3 (L11)',
+                              targetOrder: 11,
+                            ),
+                          ),
+                        ),
+                        ActionChip(
+                          label: const Text('從 J4 (L21) 開始'),
+                          onPressed: () => unawaited(
+                            _confirmJumpStart(
+                              context,
+                              label: 'J4 (L21)',
+                              targetOrder: 21,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const Divider(height: 30),
+
+                    // 2. 聲音與朗讀
+                    const _SectionGroupHeader('聲音與朗讀'),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('安靜模式（捷運友善）'),
+                      subtitle: const Text('關閉語音播放並自動略過聽力題，隨時可於頁首切換'),
+                      value: s.quietMode,
+                      onChanged: (v) => unawaited(
+                        settingsRepo.update(s.copyWith(quietMode: v)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Expanded(child: _Label('日語語音速度（TTS）')),
+                        const SizedBox(width: 8),
+                        TextButton.icon(
+                          onPressed: _testingSpeech
+                              ? null
+                              : () => unawaited(_testSpeech(sheetCtx)),
+                          icon: Icon(
+                            _testingSpeech
+                                ? Icons.graphic_eq_rounded
+                                : Icons.volume_up_rounded,
+                            size: 16,
+                          ),
+                          label: Text(_testingSpeech ? '試聽中…' : '試聽一句'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    SegmentedButton<SpeechSpeed>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: SpeechSpeed.normal,
+                          label: Text('1.0x 常速'),
+                        ),
+                        ButtonSegment(
+                          value: SpeechSpeed.slow,
+                          label: Text('慢速'),
+                        ),
+                      ],
+                      selected: {s.speechSpeed},
+                      onSelectionChanged: (sel) => unawaited(
+                        settingsRepo.update(s.copyWith(speechSpeed: sel.first)),
+                      ),
+                    ),
+
+                    const Divider(height: 30),
+
+                    // 3. 外觀與色盤
+                    const _SectionGroupHeader('外觀與色盤'),
+                    const SizedBox(height: 10),
+                    const _Label('明暗模式'),
+                    const SizedBox(height: 8),
+                    SegmentedButton<AppThemePreference>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: AppThemePreference.system,
+                          label: Text('跟隨系統'),
+                        ),
+                        ButtonSegment(
+                          value: AppThemePreference.light,
+                          label: Text('淺色'),
+                        ),
+                        ButtonSegment(
+                          value: AppThemePreference.dark,
+                          label: Text('深色'),
+                        ),
+                      ],
+                      selected: {s.theme},
+                      onSelectionChanged: (sel) => unawaited(
+                        settingsRepo.update(s.copyWith(theme: sel.first)),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const _Label('色盤主題'),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (final preset in PalettePreset.values) ...[
+                          Expanded(
+                            child: _PaletteTile(
+                              preset: preset,
+                              selected: s.palette == preset,
+                              onTap: () => unawaited(
+                                settingsRepo.update(
+                                  s.copyWith(palette: preset),
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (preset != PalettePreset.values.last)
+                            const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+
+                    const Divider(height: 30),
+
+                    // 4. 本機資料與備份
+                    const _SectionGroupHeader('資料管理與備份'),
                     const SizedBox(height: 6),
                     Text(
-                      '⌘K / Ctrl+K 全域搜尋與反查  ·  ⌘, 設定\n'
-                      '學習卡：← → 翻頁 · Space 朗讀 · Esc 返回\n'
-                      '操練：1–4 選答 · Enter 繼續 · R 重聽 · Esc 離開',
+                      kIsWeb
+                          ? '學習進度與偏好設定儲存在目前瀏覽器本機（不經雲端）。跨裝置同步或清除瀏覽器資料前，請先匯出 JSON 備份。'
+                          : '100% 離線儲存於本機裝置，無帳號與雲端追蹤。支援單檔 JSON 匯出與 SHA-256 校驗還原。',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         color: scheme.onSurfaceVariant,
-                        height: 1.55,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => unawaited(_handleExport(context)),
+                            icon: const Icon(
+                              Icons.upload_file_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('匯出備份'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => unawaited(_handleImport(context)),
+                            icon: const Icon(Icons.download_rounded, size: 18),
+                            label: const Text('還原備份'),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const Divider(height: 30),
+
+                    // 5. 快捷鍵參考與危險操作
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: palette.hairline, width: 0.8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '桌面鍵盤快捷鍵',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '⌘K / Ctrl+K 全域搜尋與反查  ·  ⌘, / Ctrl+, 設定\n'
+                            'macOS 分頁切換：⌘1–⌘4\n'
+                            '學習卡：← → 翻頁 · Space 朗讀 · Esc 返回\n'
+                            '操練：1–4 選答 · Enter / Space 繼續 · R 重聽 · Esc 離開',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                              height: 1.55,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => unawaited(_confirmReset(sheetCtx)),
+                        child: Text(
+                          '重設所有進度',
+                          style: TextStyle(color: scheme.error),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => unawaited(_confirmReset(context)),
-                  child: Text('重設所有進度', style: TextStyle(color: scheme.error)),
-                ),
-              ),
-            ],
+            ),
           ),
         );
       },

@@ -180,8 +180,15 @@ class _FuriganaTextState extends State<FuriganaText> {
       _ => WrapAlignment.start,
     };
 
+    final interactiveReveal =
+        widget.allowTapToReveal &&
+        widget.visibility == FuriganaVisibility.tapToReveal;
+    final spokenLabel = FuriganaParser.stripToWritten(widget.markup)
+        .replaceAll('___', '空格');
+
     return Semantics(
-      label: FuriganaParser.stripToWritten(widget.markup),
+      label: interactiveReveal ? null : spokenLabel,
+      excludeSemantics: !interactiveReveal,
       child: Wrap(
         alignment: wrapAlignment,
         crossAxisAlignment: WrapCrossAlignment.end,
@@ -191,8 +198,8 @@ class _FuriganaTextState extends State<FuriganaText> {
     );
   }
 
-  /// Splits plain runs so Japanese wraps naturally character-by-character while
-  /// keeping Latin words/numbers together, and aligns bottoms cleanly with ruby.
+  /// Splits plain runs so Japanese wraps naturally while keeping Latin words,
+  /// numbers, and katakana loanwords (`エンジニア`) intact across line breaks.
   static void _appendPlainChunks(
     List<Widget> out,
     String text,
@@ -202,7 +209,7 @@ class _FuriganaTextState extends State<FuriganaText> {
   ) {
     if (text.isEmpty) return;
     final tokens = RegExp(
-      '[A-Za-z0-9]+|.',
+      r'[A-Za-z0-9]+|[\u30A0-\u30FFー]+|.',
       dotAll: true,
     ).allMatches(text).map((m) => m.group(0)!);
     for (final token in tokens) {
@@ -234,10 +241,7 @@ class _BlankPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.particleSoft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: palette.particleTone.withValues(alpha: 0.65),
-          width: 1.4,
-        ),
+        border: Border.all(color: palette.particleTone, width: 1.4),
       ),
       child: Text(
         '？',
@@ -279,8 +283,11 @@ class _RubyToken extends StatelessWidget {
         if (reserveRubyRow)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 1),
-            child: Opacity(
-              opacity: showReading ? 1.0 : 0.0,
+            child: Visibility(
+              visible: showReading,
+              maintainSize: true,
+              maintainAnimation: true,
+              maintainState: true,
               child: Text(span.reading ?? '', style: rubyStyle),
             ),
           ),
@@ -297,11 +304,36 @@ class _RubyToken extends StatelessWidget {
       ],
     );
 
-    if (onTap == null) return column;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: column,
+    if (onTap == null) {
+      return Semantics(
+        label: showReading && span.reading != null
+            ? '${span.surface}（${span.reading}）'
+            : span.surface,
+        excludeSemantics: true,
+        child: column,
+      );
+    }
+    return Semantics(
+      button: true,
+      label: span.surface,
+      hint: '點兩下顯示振假名',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 44),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: column,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

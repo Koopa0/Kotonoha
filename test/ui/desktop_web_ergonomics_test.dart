@@ -238,6 +238,11 @@ void main() {
       KotonohaLocation.fromUri(Uri.parse('/progress')).tab,
       AppTab.progress,
     );
+    const percentLoc = KotonohaLocation(
+      tab: AppTab.course,
+      courseUnitCode: '100%',
+    );
+    expect(KotonohaLocation.fromUri(percentLoc.toUri()), percentLoc);
   });
 
   testWidgets('P2 interactive ParticleSpaceLab and TimeDateLab work offline', (

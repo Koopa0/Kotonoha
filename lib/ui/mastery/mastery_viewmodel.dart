@@ -9,6 +9,7 @@ import 'package:kotonoha/data/services/snapshot_file_port.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
+import 'package:kotonoha/domain/use_cases/daily_session_composer.dart';
 import 'package:kotonoha/domain/use_cases/progress_backup_service.dart';
 import 'package:kotonoha/domain/use_cases/weakness_analyzer.dart';
 
@@ -50,6 +51,9 @@ class MasteryViewModel extends ChangeNotifier {
     units: _curriculumRepo.units,
     progress: _progressRepo.progress,
     now: _clock(),
+    pitfallLabels: _curriculumRepo.pitfallLabels,
+    pitfallAliases: _curriculumRepo.pitfallAliases,
+    drillExists: (id) => _curriculumRepo.drillById(id) != null,
   );
 
   List<DrillItem> get unresolvedMistakeItems {
@@ -62,7 +66,11 @@ class MasteryViewModel extends ChangeNotifier {
   }
 
   DrillSessionPlan buildMistakeSession() {
-    final items = unresolvedMistakeItems.take(15).toList(growable: false);
+    final quiet = _settingsRepo.settings.quietMode;
+    final items = unresolvedMistakeItems
+        .where((d) => !quiet || d is! ListenDrill)
+        .take(15)
+        .toList(growable: false);
     return DrillSessionPlan(
       kind: SessionKind.mistakeReview,
       title: '錯題本強化',
@@ -90,39 +98,14 @@ class MasteryViewModel extends ChangeNotifier {
     );
   }
 
-  DrillSessionPlan buildPitfallSession(PitfallStat pitfall) {
-    final quiet = _settingsRepo.settings.quietMode;
-    final matching = <DrillItem>[];
-    for (final unit in _curriculumRepo.units) {
-      for (final drill in unit.drills) {
-        if (drill.pitfallTag != pitfall.tag) continue;
-        if (quiet && drill is ListenDrill) continue;
-        matching.add(drill);
-      }
-    }
-    if (matching.length < 3 && matching.isNotEmpty) {
-      final gpIds = matching.map((d) => d.grammarPointId).toSet();
-      final seenIds = matching.map((d) => d.id).toSet();
-      for (final unit in _curriculumRepo.units) {
-        for (final drill in unit.drills) {
-          if (seenIds.contains(drill.id)) continue;
-          if (!gpIds.contains(drill.grammarPointId)) continue;
-          if (quiet && drill is ListenDrill) continue;
-          matching.add(drill);
-          seenIds.add(drill.id);
-          if (matching.length >= 3) break;
-        }
-        if (matching.length >= 3) break;
-      }
-    }
-    final picked = matching.take(5).toList(growable: false);
-    return DrillSessionPlan(
-      kind: SessionKind.unitPractice,
-      title: pitfall.labelZh,
-      subtitle: '${picked.length} 題常錯診斷專練',
-      items: picked,
-    );
-  }
+  DrillSessionPlan buildPitfallSession(PitfallStat pitfall) =>
+      DailySessionComposer.composePitfallSession(
+        allUnits: _curriculumRepo.units,
+        pitfallTag: pitfall.tag,
+        titleZh: pitfall.labelZh,
+        excludeListening: _settingsRepo.settings.quietMode,
+        subtitleLabel: '常錯診斷專練',
+      );
 
   /// Marks units before [targetOrder] as completed and sets the unit at
   /// [targetOrder] as the active studying focus for learners with prior Japanese.

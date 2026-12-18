@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:kotonoha/data/repositories/curriculum_repository.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
+import 'package:kotonoha/data/services/speech_playback_scope.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
@@ -23,17 +24,48 @@ import 'package:provider/provider.dart';
 /// Global offline `⌘K` / `Ctrl+K` Command Palette searching all 29 units,
 /// 127 grammar points, 149 lexicon entries, and reverse-deconjugated forms.
 class CommandPaletteDialog extends StatefulWidget {
-  const CommandPaletteDialog({required this.onSelectUnit, super.key});
+  const CommandPaletteDialog({
+    required this.onSelectUnit,
+    this.hostContext,
+    super.key,
+  });
 
   final ValueChanged<LessonUnit> onSelectUnit;
+  final BuildContext? hostContext;
 
   static Future<void> show(
     BuildContext context, {
     required ValueChanged<LessonUnit> onSelectUnit,
   }) {
-    return showDialog<void>(
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return showGeneralDialog<void>(
       context: context,
-      builder: (_) => CommandPaletteDialog(onSelectUnit: onSelectUnit),
+      barrierDismissible: true,
+      barrierLabel: '關閉搜尋',
+      barrierColor: Colors.black45,
+      transitionDuration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 190),
+      pageBuilder: (_, _, _) => CommandPaletteDialog(
+        onSelectUnit: onSelectUnit,
+        hostContext: context,
+      ),
+      transitionBuilder: (_, animation, _, child) {
+        if (reduceMotion) return child;
+        final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: curved.drive(
+              Tween<Offset>(begin: const Offset(0, -0.03), end: Offset.zero),
+            ),
+            child: ScaleTransition(
+              scale: curved.drive(Tween<double>(begin: 0.985, end: 1)),
+              child: child,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -56,6 +88,13 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
   late final CourseViewModel _searchVm;
   final TextEditingController _controller = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
+  final ScrollController _scrollController = ScrollController();
+  final List<GlobalKey> _itemKeys = List<GlobalKey>.generate(
+    CourseViewModel.maxSearchResults,
+    (_) => GlobalKey(),
+    growable: false,
+  );
+  String _lastText = '';
   int _selectedIndex = 0;
 
   @override
@@ -66,21 +105,32 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
       progress: context.read<StudyProgressRepository>(),
       settings: context.read<SettingsRepository>(),
     );
-    _controller.addListener(() {
-      setState(() => _selectedIndex = 0);
-    });
+    _controller.addListener(_onQueryChanged);
+  }
+
+  void _onQueryChanged() {
+    final nextText = _controller.text;
+    if (nextText == _lastText) return;
+    _lastText = nextText;
+    setState(() => _selectedIndex = 0);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onQueryChanged);
     _controller.dispose();
     _inputFocus.dispose();
+    _scrollController.dispose();
     _searchVm.dispose();
     super.dispose();
   }
 
   void _openHit(CourseSearchHit hit) {
     final nav = Navigator.of(context);
+    final host = widget.hostContext;
     switch (hit) {
       case UnitSearchHit(:final unit):
         nav.pop();
@@ -94,17 +144,44 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
         );
       case LexiconSearchHit(:final entry):
         nav.pop();
-        unawaited(QuickConjugationDialog.show(context, entry: entry));
+        final target = (host != null && host.mounted) ? host : nav.context;
+        if (target.mounted) {
+          unawaited(QuickConjugationDialog.show(target, entry: entry));
+        }
       case ReverseLexiconSearchHit(:final match):
         nav.pop();
+        final target = (host != null && host.mounted) ? host : nav.context;
+        if (target.mounted) {
+          unawaited(
+            QuickConjugationDialog.show(
+              target,
+              entry: match.entry,
+              initialForm: match.form,
+            ),
+          );
+        }
+    }
+  }
+
+  void _ensureSelectedVisible(int index, {required bool movingUp}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || index < 0 || index >= _itemKeys.length) return;
+      final ctx = _itemKeys[index].currentContext;
+      if (ctx != null) {
+        final reduceMotion = MediaQuery.disableAnimationsOf(ctx);
         unawaited(
-          QuickConjugationDialog.show(
-            context,
-            entry: match.entry,
-            initialForm: match.form,
+          Scrollable.ensureVisible(
+            ctx,
+            alignmentPolicy: movingUp
+                ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+                : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 120),
           ),
         );
-    }
+      }
+    });
   }
 
   KeyEventResult _handleKey(KeyEvent event, List<CourseSearchHit> hits) {
@@ -115,14 +192,20 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
       return KeyEventResult.handled;
     }
     if (hits.isEmpty) return KeyEventResult.ignored;
+    // Never intercept Enter/arrows while a Japanese IME composition is active.
+    if (_controller.value.isComposingRangeValid) {
+      return KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.arrowDown) {
-      setState(() => _selectedIndex = (_selectedIndex + 1) % hits.length);
+      final next = (_selectedIndex + 1) % hits.length;
+      setState(() => _selectedIndex = next);
+      _ensureSelectedVisible(next, movingUp: false);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowUp) {
-      setState(
-        () => _selectedIndex = (_selectedIndex - 1 + hits.length) % hits.length,
-      );
+      final next = (_selectedIndex - 1 + hits.length) % hits.length;
+      setState(() => _selectedIndex = next);
+      _ensureSelectedVisible(next, movingUp: true);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.enter ||
@@ -171,18 +254,21 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _inputFocus,
-                        autofocus: true,
-                        decoration: InputDecoration(
-                          hintText: '搜尋課別、文法、動詞原形或變形（如 急いで、待たされました）',
-                          hintStyle: TextStyle(
-                            fontSize: 14,
-                            color: scheme.onSurfaceVariant,
+                      child: Semantics(
+                        label: '搜尋課別、文法、動詞原形或變形',
+                        child: TextField(
+                          controller: _controller,
+                          focusNode: _inputFocus,
+                          autofocus: true,
+                          decoration: InputDecoration(
+                            hintText: '搜尋課別、文法、動詞原形或變形（如 急いで、待たされました）',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
                           ),
-                          border: InputBorder.none,
-                          isDense: true,
                         ),
                       ),
                     ),
@@ -203,7 +289,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
               Divider(color: palette.hairline, height: 1),
               Flexible(
                 child: query.isEmpty
-                    ? Padding(
+                    ? SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -231,6 +317,7 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                                           TextSelection.collapsed(
                                             offset: q.length,
                                           );
+                                      _inputFocus.requestFocus();
                                     },
                                   ),
                               ],
@@ -241,24 +328,52 @@ class _CommandPaletteDialogState extends State<CommandPaletteDialog> {
                     : hits.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(
-                          '找不到與「$query」相符的課別、文法或動詞。',
-                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        child: Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                            '找不到與「$query」相符的課別、文法或動詞。',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
                         ),
                       )
-                    : ListView.builder(
-                        shrinkWrap: true,
+                    : SingleChildScrollView(
+                        controller: _scrollController,
                         padding: const EdgeInsets.symmetric(vertical: 6),
-                        itemCount: hits.length,
-                        itemBuilder: (context, i) {
-                          final hit = hits[i];
-                          final selected = i == _selectedIndex;
-                          return _CommandHitTile(
-                            hit: hit,
-                            selected: selected,
-                            onTap: () => _openHit(hit),
-                          );
-                        },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Semantics(
+                              container: true,
+                              liveRegion: true,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  4,
+                                  16,
+                                  6,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    '共找到 ${hits.length} 筆結果',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            for (var i = 0; i < hits.length; i++)
+                              _CommandHitTile(
+                                key: i < _itemKeys.length ? _itemKeys[i] : null,
+                                hit: hits[i],
+                                selected: i == _selectedIndex,
+                                onTap: () => _openHit(hits[i]),
+                              ),
+                          ],
+                        ),
                       ),
               ),
               Divider(color: palette.hairline, height: 1),
@@ -288,6 +403,7 @@ class _CommandHitTile extends StatelessWidget {
     required this.hit,
     required this.selected,
     required this.onTap,
+    super.key,
   });
 
   final CourseSearchHit hit;
@@ -369,44 +485,48 @@ class _CommandHitTile extends StatelessWidget {
       ),
     };
 
-    return Material(
-      color: bg,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              SizedBox(width: 34, child: Center(child: leading)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    title,
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: bg,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                SizedBox(width: 34, child: Center(child: leading)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                badge,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurfaceVariant,
+                const SizedBox(width: 8),
+                Text(
+                  badge,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -445,29 +565,32 @@ class QuickConjugationDialog extends StatefulWidget {
 }
 
 class _QuickConjugationDialogState extends State<QuickConjugationDialog> {
-  late final SpeechService _speech;
+  late final SpeechPlaybackScope _speechScope;
   bool _isSpeaking = false;
 
   @override
   void initState() {
     super.initState();
-    _speech = context.read<SpeechService>();
+    _speechScope = SpeechPlaybackScope(context.read<SpeechService>());
   }
 
   @override
   void dispose() {
-    unawaited(_speech.stop());
+    unawaited(_speechScope.dispose());
     super.dispose();
   }
 
   Future<void> _speak(String reading) async {
     final speed = context.read<SettingsRepository>().settings.speechSpeed;
-    setState(() => _isSpeaking = true);
-    await _speech.setRate(speed.ttsRate);
-    await _speech.play(reading);
-    if (mounted) {
-      setState(() => _isSpeaking = false);
-    }
+    await _speechScope.play(
+      reading,
+      rate: speed.ttsRate,
+      onStateChanged: (speaking, _) {
+        if (mounted) {
+          setState(() => _isSpeaking = speaking);
+        }
+      },
+    );
   }
 
   Future<void> _toggleSpeed() async {
@@ -476,7 +599,6 @@ class _QuickConjugationDialogState extends State<QuickConjugationDialog> {
         ? SpeechSpeed.slow
         : SpeechSpeed.normal;
     await repo.update(repo.settings.copyWith(speechSpeed: next));
-    await _speech.setRate(next.ttsRate);
   }
 
   @override

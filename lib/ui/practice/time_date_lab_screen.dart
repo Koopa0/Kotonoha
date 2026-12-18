@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
+import 'package:kotonoha/data/services/speech_playback_scope.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
@@ -77,7 +78,7 @@ class _TimeDateLabScreenState extends State<TimeDateLabScreen> {
     24: ('にじゅうよっか', '24 號同樣沿用 よっか'),
   };
 
-  late final SpeechService _speech;
+  late final SpeechPlaybackScope _speechScope;
   bool _showCalendar = false;
   int _selectedHour = 4;
   int _selectedMinute = 10;
@@ -87,12 +88,12 @@ class _TimeDateLabScreenState extends State<TimeDateLabScreen> {
   @override
   void initState() {
     super.initState();
-    _speech = context.read<SpeechService>();
+    _speechScope = SpeechPlaybackScope(context.read<SpeechService>());
   }
 
   @override
   void dispose() {
-    unawaited(_speech.stop());
+    unawaited(_speechScope.dispose());
     super.dispose();
   }
 
@@ -124,10 +125,13 @@ class _TimeDateLabScreenState extends State<TimeDateLabScreen> {
 
   Future<void> _speak(String text) async {
     final speed = context.read<SettingsRepository>().settings.speechSpeed;
-    setState(() => _isSpeaking = true);
-    await _speech.setRate(speed.ttsRate);
-    await _speech.play(text);
-    if (mounted) setState(() => _isSpeaking = false);
+    await _speechScope.play(
+      text,
+      rate: speed.ttsRate,
+      onStateChanged: (speaking, _) {
+        if (mounted) setState(() => _isSpeaking = speaking);
+      },
+    );
   }
 
   Future<void> _toggleSpeed() async {
@@ -136,7 +140,6 @@ class _TimeDateLabScreenState extends State<TimeDateLabScreen> {
         ? SpeechSpeed.slow
         : SpeechSpeed.normal;
     await repo.update(repo.settings.copyWith(speechSpeed: next));
-    await _speech.setRate(next.ttsRate);
   }
 
   @override
@@ -163,319 +166,347 @@ class _TimeDateLabScreenState extends State<TimeDateLabScreen> {
     final daySpecial = _irregularDays[_selectedDay];
     final dayReading = _dayReading(_selectedDay);
 
-    return WashiBackdrop(
-      child: Scaffold(
-        appBar: AppBar(title: const Text('時鐘與月曆音變互動盤')),
-        body: SafeArea(
-          child: EditorialColumn(
-            maxWidth: isWide ? 820 : 600,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 32),
-              children: [
-                SegmentedButton<bool>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('L04 · 時鐘與分鐘音變')),
-                    ButtonSegment(value: true, label: Text('L05 · 月曆特殊日期')),
-                  ],
-                  selected: {_showCalendar},
-                  onSelectionChanged: (s) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _showCalendar = s.first);
-                  },
-                ),
-                const SizedBox(height: 18),
-                if (!_showCalendar) ...[
-                  // Clock readout card
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: palette.hairline, width: 0.9),
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: WashiBackdrop(
+          child: Scaffold(
+            appBar: AppBar(title: const Text('時鐘與月曆音變互動盤')),
+            body: SafeArea(
+              child: EditorialColumn(
+                maxWidth: isWide ? 820 : 600,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(22, 14, 22, 32),
+                  children: [
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          label: Text('L04 · 時鐘與分鐘音變'),
+                        ),
+                        ButtonSegment(value: true, label: Text('L05 · 月曆特殊日期')),
+                      ],
+                      selected: {_showCalendar},
+                      onSelectionChanged: (s) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _showCalendar = s.first);
+                      },
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                    const SizedBox(height: 18),
+                    if (!_showCalendar) ...[
+                      // Clock readout card
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: palette.hairline,
+                            width: 0.9,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SelectionArea(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    timeWritten,
-                                    style: KotonohaTheme.jpTextStyle(
-                                      context,
-                                      fontSize: 30,
-                                      fontWeight: FontWeight.w700,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: SelectionArea(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          timeWritten,
+                                          style: KotonohaTheme.jpTextStyle(
+                                            context,
+                                            fontSize: 30,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          timeReading,
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                            color: hourInfo.$2 || minTuple.$3
+                                                ? palette.inflectionAccent
+                                                : scheme.primary,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    timeReading,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: hourInfo.$2 || minTuple.$3
-                                          ? palette.inflectionAccent
-                                          : scheme.primary,
-                                    ),
-                                  ),
-                                ],
+                                ),
+                                const SizedBox(width: 8),
+                                SpeakPillButton(
+                                  onPlay: () => unawaited(_speak(timeTts)),
+                                  speed: speed,
+                                  onToggleSpeed: () =>
+                                      unawaited(_toggleSpeed()),
+                                  isPlaying: _isSpeaking,
+                                  label: '聽讀音',
+                                ),
+                              ],
+                            ),
+                            if (hourInfo.$3 != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                '⚠ ${hourInfo.$3}',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.warningTone,
+                                ),
                               ),
-                            ),
-                            const Spacer(),
-                            SpeakPillButton(
-                              onPlay: () => unawaited(_speak(timeTts)),
-                              speed: speed,
-                              onToggleSpeed: () => unawaited(_toggleSpeed()),
-                              isPlaying: _isSpeaking,
-                              label: '聽讀音',
-                            ),
+                            ],
                           ],
                         ),
-                        if (hourInfo.$3 != null) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            '⚠ ${hourInfo.$3}',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: palette.warningTone,
-                            ),
+                      ),
+                      const SizedBox(height: 18),
+                      // Interactive clock dial
+                      Center(
+                        child: SizedBox(
+                          width: 248,
+                          height: 248,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              CustomPaint(
+                                size: const Size(248, 248),
+                                painter: _ClockDialPainter(
+                                  hour: _selectedHour,
+                                  minute: _selectedMinute,
+                                  primary: scheme.primary,
+                                  accent: palette.komorebi,
+                                  hairline: palette.hairline,
+                                  surface: scheme.surfaceContainerLow,
+                                ),
+                              ),
+                              for (var h = 1; h <= 12; h++)
+                                _buildHourButton(
+                                  h,
+                                  scheme: scheme,
+                                  palette: palette,
+                                ),
+                            ],
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Interactive clock dial
-                  Center(
-                    child: SizedBox(
-                      width: 248,
-                      height: 248,
-                      child: Stack(
-                        alignment: Alignment.center,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        '點選分鐘（暖色標記為「ぷん」促音變化：1・3・4・6・8・10）',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          CustomPaint(
-                            size: const Size(248, 248),
-                            painter: _ClockDialPainter(
-                              hour: _selectedHour,
-                              minute: _selectedMinute,
-                              primary: scheme.primary,
-                              accent: palette.komorebi,
-                              hairline: palette.hairline,
-                              surface: scheme.surfaceContainerLow,
-                            ),
-                          ),
-                          for (var h = 1; h <= 12; h++)
-                            _buildHourButton(
-                              h,
-                              scheme: scheme,
-                              palette: palette,
+                          for (final m in _minutes)
+                            ChoiceChip(
+                              label: Text(
+                                m.$1 == 0
+                                    ? '整點'
+                                    : '${m.$1}分 · ${m.$2.split('（').first}',
+                              ),
+                              selected: _selectedMinute == m.$1,
+                              side: m.$3
+                                  ? BorderSide(
+                                      color: palette.komorebi.withValues(
+                                        alpha: 0.7,
+                                      ),
+                                    )
+                                  : null,
+                              onSelected: (_) {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedMinute = m.$1);
+                                final spoken = m.$1 == 0
+                                    ? hourInfo.$1
+                                    : m.$1 == 30
+                                    ? '${hourInfo.$1}はん'
+                                    : '${hourInfo.$1}${m.$2}';
+                                unawaited(_speak(spoken));
+                              },
                             ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '點選分鐘（暖色標記為「ぷん」促音變化：1・3・4・6・8・10）',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final m in _minutes)
-                        ChoiceChip(
-                          label: Text(
-                            m.$1 == 0
-                                ? '整點'
-                                : '${m.$1}分 · ${m.$2.split('（').first}',
+                    ] else ...[
+                      // Calendar readout card
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: palette.hairline,
+                            width: 0.9,
                           ),
-                          selected: _selectedMinute == m.$1,
-                          side: m.$3
-                              ? BorderSide(
-                                  color: palette.komorebi.withValues(
-                                    alpha: 0.7,
-                                  ),
-                                )
-                              : null,
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedMinute = m.$1);
-                            final spoken = m.$1 == 0
-                                ? hourInfo.$1
-                                : m.$1 == 30
-                                ? '${hourInfo.$1}はん'
-                                : '${hourInfo.$1}${m.$2}';
-                            unawaited(_speak(spoken));
-                          },
                         ),
-                    ],
-                  ),
-                ] else ...[
-                  // Calendar readout card
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: palette.hairline, width: 0.9),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SelectionArea(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '$_selectedDay日',
-                                    style: KotonohaTheme.jpTextStyle(
-                                      context,
-                                      fontSize: 30,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    dayReading,
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                      color: daySpecial != null
-                                          ? palette.inflectionAccent
-                                          : scheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Spacer(),
-                            SpeakPillButton(
-                              onPlay: () => unawaited(_speak(dayReading)),
-                              speed: speed,
-                              onToggleSpeed: () => unawaited(_toggleSpeed()),
-                              isPlaying: _isSpeaking,
-                              label: '聽讀音',
-                            ),
-                          ],
-                        ),
-                        if (daySpecial?.$2 case final tip?) ...[
-                          const SizedBox(height: 10),
-                          Text(
-                            '⚠ $tip',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: palette.warningTone,
-                            ),
-                          ),
-                        ] else ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            '規則讀法：數字＋にち',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    '點選日期聽讀音（框線高亮為 13 個不規則特殊讀法）',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: isWide ? 7 : 6,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      mainAxisExtent: 54,
-                    ),
-                    itemCount: 31,
-                    itemBuilder: (context, index) {
-                      final day = index + 1;
-                      final special = _irregularDays.containsKey(day);
-                      final selected = day == _selectedDay;
-                      return Material(
-                        color: selected
-                            ? scheme.primaryContainer
-                            : (special
-                                  ? palette.warningSoft.withValues(alpha: 0.55)
-                                  : scheme.surfaceContainer),
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedDay = day);
-                            unawaited(_speak(_dayReading(day)));
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: selected
-                                    ? scheme.primary
-                                    : (special
-                                          ? palette.komorebi
-                                          : palette.hairline),
-                                width: selected ? 1.6 : 0.9,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
+                            Row(
                               children: [
-                                Text(
-                                  '$day',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: selected
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurface,
+                                Expanded(
+                                  child: SelectionArea(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '$_selectedDay日',
+                                          style: KotonohaTheme.jpTextStyle(
+                                            context,
+                                            fontSize: 30,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          dayReading,
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w600,
+                                            color: daySpecial != null
+                                                ? palette.inflectionAccent
+                                                : scheme.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                if (special)
-                                  Text(
-                                    '特',
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: palette.warningTone,
-                                    ),
-                                  ),
+                                const SizedBox(width: 8),
+                                SpeakPillButton(
+                                  onPlay: () => unawaited(_speak(dayReading)),
+                                  speed: speed,
+                                  onToggleSpeed: () =>
+                                      unawaited(_toggleSpeed()),
+                                  isPlaying: _isSpeaking,
+                                  label: '聽讀音',
+                                ),
                               ],
                             ),
-                          ),
+                            if (daySpecial?.$2 case final tip?) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                '⚠ $tip',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.warningTone,
+                                ),
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                '規則讀法：數字＋にち',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                      );
-                    },
-                  ),
-                ],
-              ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        '點選日期聽讀音（框線高亮為 13 個不規則特殊讀法）',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: isWide ? 7 : 6,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          mainAxisExtent: 54,
+                        ),
+                        itemCount: 31,
+                        itemBuilder: (context, index) {
+                          final day = index + 1;
+                          final special = _irregularDays.containsKey(day);
+                          final selected = day == _selectedDay;
+                          return Material(
+                            color: selected
+                                ? scheme.primaryContainer
+                                : (special
+                                      ? palette.warningSoft.withValues(
+                                          alpha: 0.55,
+                                        )
+                                      : scheme.surfaceContainer),
+                            borderRadius: BorderRadius.circular(12),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedDay = day);
+                                unawaited(_speak(_dayReading(day)));
+                              },
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: selected
+                                        ? scheme.primary
+                                        : (special
+                                              ? palette.komorebi
+                                              : palette.hairline),
+                                    width: selected ? 1.6 : 0.9,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '$day',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: selected
+                                            ? scheme.onPrimaryContainer
+                                            : scheme.onSurface,
+                                      ),
+                                    ),
+                                    if (special)
+                                      Text(
+                                        '特',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: palette.warningTone,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -588,5 +619,10 @@ class _ClockDialPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ClockDialPainter old) =>
-      old.hour != hour || old.minute != minute || old.primary != primary;
+      old.hour != hour ||
+      old.minute != minute ||
+      old.primary != primary ||
+      old.accent != accent ||
+      old.hairline != hairline ||
+      old.surface != surface;
 }

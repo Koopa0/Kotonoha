@@ -66,193 +66,220 @@ class SessionSummaryScreen extends StatelessWidget {
     return WashiBackdrop(
       child: Scaffold(
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                Center(
-                  child: Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      color: palette.komorebiSoft,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: palette.komorebi.withValues(alpha: 0.6),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.eco_rounded,
-                      color: palette.komorebi,
-                      size: 32,
-                    ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 48).clamp(
+                    0.0,
+                    double.infinity,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  '本輪完成',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  summary.totalCount == 0 && summary.unscoredCount > 0
-                      ? '${summary.title} · 已完成 ${summary.unscoredCount} 題（未播音不計分）'
-                      : missedItems.isEmpty
-                      ? '${summary.title} · 全部一次答對，語感越來越穩了'
-                      : '${summary.title} · 猶豫的句子已收進複習清單',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 20,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _Metric(
-                          value: summary.totalCount == 0 ? '—' : '$pct%',
-                          label: '首次答對率',
-                          valueColor: summary.totalCount == 0
-                              ? scheme.onSurfaceVariant
-                              : (pct >= 80
-                                    ? palette.successTone
-                                    : palette.warningTone),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Container(
+                            width: 68,
+                            height: 68,
+                            decoration: BoxDecoration(
+                              color: palette.komorebiSoft,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: palette.komorebi.withValues(alpha: 0.6),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.eco_rounded,
+                              color: palette.komorebi,
+                              size: 32,
+                            ),
+                          ),
                         ),
-                        _Metric(
-                          value:
-                              '${summary.firstTryCorrectCount}/${summary.totalCount}',
-                          label: '答對題數',
-                          valueColor: scheme.onSurface,
+                        const SizedBox(height: 16),
+                        Text(
+                          '本輪完成',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
                         ),
-                        _Metric(
-                          value: '${summary.requeuedCount}',
-                          label: '再次溫習',
-                          valueColor: scheme.primary,
+                        const SizedBox(height: 6),
+                        Text(
+                          summary.totalCount == 0 && summary.unscoredCount > 0
+                              ? '${summary.title} · 已完成 ${summary.unscoredCount} 題（未播音不計分）'
+                              : missedItems.isEmpty
+                              ? '${summary.title} · 全部一次答對，語感越來越穩了'
+                              : '${summary.title} · 猶豫的句子已收進複習清單',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                if (missedItems.isNotEmpty) ...[
-                  Text(
-                    '收錄至複習清單（${missedItems.length} 題）',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: missedItems.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, i) {
-                        final item = missedItems[i];
-                        return Card(
+                        const SizedBox(height: 24),
+                        Card(
                           child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 20,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
-                                Text(
-                                  item.ttsText,
-                                  style: KotonohaTheme.jpTextStyle(
-                                    context,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.3,
-                                  ),
+                                _Metric(
+                                  value: summary.totalCount == 0
+                                      ? '—'
+                                      : '$pct%',
+                                  label: '首次答對率',
+                                  valueColor: summary.totalCount == 0
+                                      ? scheme.onSurfaceVariant
+                                      : (pct >= 80
+                                            ? palette.successTone
+                                            : palette.warningTone),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.explanationZh,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
+                                _Metric(
+                                  value:
+                                      '${summary.firstTryCorrectCount}/${summary.totalCount}',
+                                  label: '答對題數',
+                                  valueColor: scheme.onSurface,
+                                ),
+                                _Metric(
+                                  value: '${summary.requeuedCount}',
+                                  label: '再次溫習',
+                                  valueColor: scheme.primary,
                                 ),
                               ],
                             ),
                           ),
-                        );
-                      },
+                        ),
+                        if (missedItems.isNotEmpty) ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            '收錄至複習清單（${missedItems.length} 題）',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          for (var i = 0; i < missedItems.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 8),
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      missedItems[i].ttsText,
+                                      style: KotonohaTheme.jpTextStyle(
+                                        context,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      missedItems[i].explanationZh,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () {
-                      final retryPlan = DrillSessionPlan(
-                        kind: SessionKind.mistakeReview,
-                        title: '本輪錯題再練',
-                        subtitle: '${missedItems.length} 題強化',
-                        items: missedItems,
-                      );
-                      unawaited(
-                        Navigator.of(context)
-                            .pushReplacement(DrillScreen.route(retryPlan)),
-                      );
-                    },
-                    child: const Text('馬上重練本輪錯題'),
-                  ),
-                  const SizedBox(height: 10),
-                ] else
-                  const Spacer(),
-                if (nextUnit != null && currentUnit != null) ...[
-                  FilledButton.icon(
-                    onPressed: () {
-                      final now = DateTime.now();
-                      unawaited(
-                        progressRepo.setUnitStatus(
-                          currentUnit!.id,
-                          UnitStatus.completed,
-                          now,
-                        ),
-                      );
-                      unawaited(
-                        progressRepo.setUnitStatus(
-                          nextUnit!.id,
-                          UnitStatus.studying,
-                          now,
-                        ),
-                      );
-                      unawaited(
-                        Navigator.of(context)
-                            .pushReplacement(LessonLearnScreen.route(nextUnit)),
-                      );
-                    },
-                    icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                    label: Text('進到下一課：${nextUnit.code} ${nextUnit.titleJp}'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('回到首頁'),
-                  ),
-                ] else
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('回到首頁'),
-                  ),
-              ],
+                    Padding(
+                      padding: const EdgeInsets.only(top: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (missedItems.isNotEmpty) ...[
+                            OutlinedButton(
+                              onPressed: () {
+                                final retryPlan = DrillSessionPlan(
+                                  kind: SessionKind.mistakeReview,
+                                  title: '本輪錯題再練',
+                                  subtitle: '${missedItems.length} 題強化',
+                                  items: missedItems,
+                                );
+                                unawaited(
+                                  Navigator.of(context).pushReplacement(
+                                    DrillScreen.route(retryPlan),
+                                  ),
+                                );
+                              },
+                              child: const Text('馬上重練本輪錯題'),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          if (nextUnit != null && currentUnit != null) ...[
+                            FilledButton.icon(
+                              onPressed: () {
+                                final now = DateTime.now();
+                                unawaited(
+                                  progressRepo.setUnitStatus(
+                                    currentUnit!.id,
+                                    UnitStatus.completed,
+                                    now,
+                                  ),
+                                );
+                                unawaited(
+                                  progressRepo.setUnitStatus(
+                                    nextUnit!.id,
+                                    UnitStatus.studying,
+                                    now,
+                                  ),
+                                );
+                                unawaited(
+                                  Navigator.of(context).pushReplacement(
+                                    LessonLearnScreen.route(nextUnit),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 20,
+                              ),
+                              label: Text(
+                                '進到下一課：${nextUnit.code} ${nextUnit.titleJp}',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: const Text('返回'),
+                            ),
+                          ] else
+                            FilledButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: const Text('返回'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
