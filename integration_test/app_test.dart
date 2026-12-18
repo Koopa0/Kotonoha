@@ -68,8 +68,7 @@ void main() {
 
       await tester.tap(find.text('練習'));
       await tester.pumpAndSettle();
-      expect(find.text('跨課混淆專練'), findsOneWidget);
-      expect(find.text('は・が・も・の'), findsOneWidget);
+      expect(find.text('主動輸出訓練'), findsOneWidget);
 
       await tester.tap(find.text('進度'));
       await tester.pumpAndSettle();
