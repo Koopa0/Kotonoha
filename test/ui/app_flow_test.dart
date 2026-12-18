@@ -335,8 +335,9 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    // Cross-unit confusion pack strip is visible on Course tab
-    expect(find.text('跨課混淆專練（6 大高頻混戰）'), findsOneWidget);
+    // Cross-unit contrast packs live cleanly in the dedicated '專練' segment
+    await tester.tap(find.text('專練'));
+    await tester.pumpAndSettle();
     expect(find.text('は・が・も・の'), findsOneWidget);
 
     for (final bookCode in const ['J1', 'J2', 'J3', 'J4']) {
@@ -393,7 +394,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Launch 3-question micro-practice -> verify exact 3-item queue without forced requeue
-      await tester.tap(find.text('只練 3 題（1 分鐘）'));
+      await tester.tap(find.textContaining('只練 3 題（1 分鐘）'));
       await tester.pumpAndSettle();
       expect(find.text('1 / 3'), findsOneWidget);
       await tester.tap(find.byTooltip('離開操練'));

@@ -21,7 +21,8 @@ import 'package:kotonoha/ui/widgets/washi_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Calm, study-first Today tab: Learn/Preview first, bite-sized practice & review.
+/// Calm, editorial Japanese notebook Today tab: single focus lesson, two crisp
+/// actions, quiet split review bar, and at most one gentle recall prompt.
 class TodayScreen extends StatefulWidget {
   const TodayScreen({required this.onJumpToCourse, super.key, this.clock});
 
@@ -102,12 +103,13 @@ class _TodayScreenState extends State<TodayScreen> {
       builder: (context, _) {
         final s = _vm.state;
         final focus = s.focusUnit;
+        final useMicroDefault = s.dailyGoal <= 3;
 
         return EditorialColumn(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(22, 18, 22, 36),
             children: [
-              _GreetingHeader(
+              _EditorialGreeting(
                 greetingJp: s.greetingJp,
                 greetingZh: s.greetingZh,
                 weeklyActivity: s.weeklyActivity,
@@ -116,332 +118,103 @@ class _TodayScreenState extends State<TodayScreen> {
                 quietMode: s.quietMode,
               ),
               if (s.hasSaveError) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 _SaveErrorBanner(onRetry: () => unawaited(_vm.retrySave())),
               ],
-              const SizedBox(height: 22),
+              const SizedBox(height: 24),
               if (focus != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                s.focusSavedCardIndex > 0
-                                    ? '接著上次 · ${focus.code} 第 ${s.focusSavedCardIndex + 1} 張'
-                                    : '正在學習 · ${focus.code}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: scheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: widget.onJumpToCourse,
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              child: const Text('換一課'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          focus.titleJp,
-                          style: KotonohaTheme.jpTextStyle(
-                            context,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          focus.titleZh,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          focus.coreQuestionZh,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: scheme.onSurfaceVariant,
-                            height: 1.55,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        FilledButton.icon(
-                          onPressed: () => _openLearn(focus),
-                          icon: Icon(
-                            s.focusSavedCardIndex > 0
-                                ? Icons.play_arrow_rounded
-                                : Icons.auto_stories_rounded,
-                            size: 20,
-                          ),
-                          label: Text(
-                            s.focusSavedCardIndex > 0 ? '繼續學習卡' : '預習學習卡',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 6,
-                              child: FilledButton.tonalIcon(
-                                onPressed: () => _startMicroPractice(focus),
-                                icon: const Icon(
-                                  Icons.timer_outlined,
-                                  size: 18,
-                                ),
-                                label: const Text('只練 3 題（1 分鐘）'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              flex: 4,
-                              child: OutlinedButton(
-                                onPressed: () => _startWarmup(focus),
-                                child: const Text('5 題暖身'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                _FocusLessonSheet(
+                  unit: focus,
+                  savedCardIndex: s.focusSavedCardIndex,
+                  useMicroDefault: useMicroDefault,
+                  onChangeUnit: widget.onJumpToCourse,
+                  onOpenLearn: () => _openLearn(focus),
+                  onPrimaryDrill: () => useMicroDefault
+                      ? _startMicroPractice(focus)
+                      : _startWarmup(focus),
+                  onMicroDrill: () => _startMicroPractice(focus),
                 ),
-              const SizedBox(height: 20),
-              Text(
-                '日常複習與練習',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurfaceVariant,
-                ),
+              const SizedBox(height: 16),
+              _SplitPracticeBar(
+                activeUnitCount: s.activeUnitCount,
+                onLightReview: _startLightReview,
+                onConjugationSprint: () {
+                  HapticFeedback.selectionClick();
+                  unawaited(SprintSetupSheet.show(context));
+                },
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _RhythmCard(
-                      icon: Icons.refresh_rounded,
-                      iconBg: scheme.primaryContainer,
-                      iconColor: scheme.onPrimaryContainer,
-                      title: '輕鬆複習',
-                      subtitle: '已學 ${s.activeUnitCount} 課 · 6 題約 3 分鐘',
-                      onTap: _startLightReview,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _RhythmCard(
-                      icon: Icons.bolt_rounded,
-                      iconBg: palette.inflectionSoft,
-                      iconColor: palette.inflectionAccent,
-                      title: '動詞活用',
-                      subtitle: '自選形態 · 3 分鐘節奏',
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        unawaited(SprintSetupSheet.show(context));
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              // Surface at most ONE gentle recall cue to keep the home serene.
               if (s.topPitfall case final pitfall?) ...[
-                const SizedBox(height: 12),
-                Card(
-                  child: InkWell(
-                    onTap: () => _startPitfall(pitfall),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: palette.errorSoft,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.troubleshoot_rounded,
-                              color: palette.errorTone,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '上次容易混淆 · ${pitfall.labelZh}',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '最近出錯 ${pitfall.missCount} 次 · 練 3 題快速釐清',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 16),
+                _QuietCueStrip(
+                  eyebrow: '常混淆回顧',
+                  title: pitfall.labelZh,
+                  trailing: '練 3 題',
+                  accentColor: palette.warningTone,
+                  onTap: () => _startPitfall(pitfall),
                 ),
-              ],
-              if (s.unresolvedMistakeCount > 0) ...[
-                const SizedBox(height: 12),
-                Card(
-                  child: InkWell(
-                    onTap: _startMistakes,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 15,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: palette.warningSoft,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.bookmark_border_rounded,
-                              color: palette.warningTone,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '上次猶豫的句子',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: scheme.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '共 ${s.unresolvedMistakeCount} 題，隨時回來再看一次',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+              ] else if (s.unresolvedMistakeCount > 0) ...[
+                const SizedBox(height: 16),
+                _QuietCueStrip(
+                  eyebrow: '上次猶豫的句子',
+                  title: '有 ${s.unresolvedMistakeCount} 句可以回來再看一次',
+                  trailing: '溫習',
+                  accentColor: scheme.primary,
+                  onTap: _startMistakes,
                 ),
               ],
               if (s.carouselUnits.isNotEmpty) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: 28),
                 Row(
                   children: [
                     Text(
-                      s.studyingUnits.length > 1 ? '其他學習中與後續課別' : '接下來會學到',
+                      s.studyingUnits.length > 1 ? '其他學習中與後續課別' : '接下來',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                     const Spacer(),
-                    TextButton(
-                      onPressed: widget.onJumpToCourse,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                    InkWell(
+                      onTap: widget.onJumpToCourse,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          '全部 29 課 →',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.primary,
+                          ),
+                        ),
                       ),
-                      child: const Text('全部 29 課'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 SizedBox(
-                  height: 152,
-                  child: CarouselView(
-                    itemExtent: 256,
-                    shrinkExtent: 172,
-                    itemSnapping: true,
-                    padding: const EdgeInsets.only(right: 10),
-                    elevation: 0,
-                    backgroundColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: palette.hairline),
-                    ),
-                    onTap: (index) {
-                      if (index < 0 || index >= s.carouselUnits.length) return;
-                      HapticFeedback.selectionClick();
-                      unawaited(
-                        UnitDetailSheet.show(
-                          context,
-                          unit: s.carouselUnits[index],
-                        ),
+                  height: 136,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: s.carouselUnits.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (_, index) {
+                      final unit = s.carouselUnits[index];
+                      return _UpcomingLessonCard(
+                        unit: unit,
+                        isStudying: s.studyingUnits.any((u) => u.id == unit.id),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          unawaited(UnitDetailSheet.show(context, unit: unit));
+                        },
                       );
                     },
-                    children: [
-                      for (final unit in s.carouselUnits)
-                        _UpcomingLessonTile(
-                          unit: unit,
-                          isStudying: s.studyingUnits.any(
-                            (u) => u.id == unit.id,
-                          ),
-                          palette: palette,
-                        ),
-                    ],
                   ),
                 ),
               ],
@@ -453,8 +226,8 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
-class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader({
+class _EditorialGreeting extends StatelessWidget {
+  const _EditorialGreeting({
     required this.greetingJp,
     required this.greetingZh,
     required this.weeklyActivity,
@@ -474,7 +247,10 @@ class _GreetingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
+    final goalReached = answeredToday >= dailyGoal && dailyGoal > 0;
+
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
           child: Column(
@@ -486,34 +262,27 @@ class _GreetingHeader extends StatelessWidget {
                     greetingJp,
                     style: KotonohaTheme.jpTextStyle(
                       context,
-                      fontSize: 22,
+                      fontSize: 25,
                       fontWeight: FontWeight.w600,
-                      height: 1.2,
+                      height: 1.15,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 24,
-                    height: 2,
-                    decoration: BoxDecoration(
-                      color: palette.komorebi,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
+                  const SizedBox(width: 10),
+                  Container(width: 20, height: 1.5, color: palette.komorebi),
                   if (quietMode) ...[
                     const SizedBox(width: 8),
                     Tooltip(
                       message: '安靜模式開啟中（不播音、略過聽力題）',
                       child: Icon(
                         Icons.volume_off_rounded,
-                        size: 16,
-                        color: scheme.primary,
+                        size: 15,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 5),
               Text(
                 greetingZh,
                 style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
@@ -521,22 +290,21 @@ class _GreetingHeader extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                WeeklyRhythmStrip(activeDays: weeklyActivity),
-                const SizedBox(width: 8),
-                DailyGoalRing(done: answeredToday, goal: dailyGoal, size: 42),
-              ],
-            ),
-            const SizedBox(height: 4),
+            WeeklyRhythmStrip(activeDays: weeklyActivity),
+            const SizedBox(height: 6),
             Text(
-              '7 日節奏 · 今日 $answeredToday/$dailyGoal 題',
-              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              goalReached
+                  ? '今日已完成 $answeredToday 題'
+                  : '今日 $answeredToday / $dailyGoal 題',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: goalReached ? FontWeight.w700 : FontWeight.w500,
+                color: goalReached ? palette.komorebi : scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -545,60 +313,343 @@ class _GreetingHeader extends StatelessWidget {
   }
 }
 
-class _RhythmCard extends StatelessWidget {
-  const _RhythmCard({
-    required this.icon,
-    required this.iconBg,
-    required this.iconColor,
+class _FocusLessonSheet extends StatelessWidget {
+  const _FocusLessonSheet({
+    required this.unit,
+    required this.savedCardIndex,
+    required this.useMicroDefault,
+    required this.onChangeUnit,
+    required this.onOpenLearn,
+    required this.onPrimaryDrill,
+    required this.onMicroDrill,
+  });
+
+  final LessonUnit unit;
+  final int savedCardIndex;
+  final bool useMicroDefault;
+  final VoidCallback onChangeUnit;
+  final VoidCallback onOpenLearn;
+  final VoidCallback onPrimaryDrill;
+  final VoidCallback onMicroDrill;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+    final hasResume = savedCardIndex > 0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(
+                  unit.code,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                    color: scheme.primary,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Container(
+                    width: 1,
+                    height: 12,
+                    color: palette.hairline,
+                  ),
+                ),
+                Text(
+                  hasResume
+                      ? '接著上次 · 第 ${savedCardIndex + 1} 張'
+                      : '正在學習 · ${unit.code}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const Spacer(),
+                InkWell(
+                  onTap: onChangeUnit,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      '換一課',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(
+              unit.titleJp,
+              style: KotonohaTheme.jpTextStyle(
+                context,
+                fontSize: 31,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              unit.titleZh,
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              unit.coreQuestionZh,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: scheme.onSurfaceVariant,
+                height: 1.55,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Divider(color: palette.hairline),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onOpenLearn,
+              icon: Icon(
+                hasResume
+                    ? Icons.play_arrow_rounded
+                    : Icons.auto_stories_outlined,
+                size: 19,
+              ),
+              label: Text(hasResume ? '繼續學習卡' : '預習學習卡'),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(
+              onPressed: onPrimaryDrill,
+              icon: Icon(
+                useMicroDefault
+                    ? Icons.timer_outlined
+                    : Icons.edit_note_rounded,
+                size: 19,
+              ),
+              label: Text(useMicroDefault ? '只練 3 題（1 分鐘）' : '5 題暖身'),
+            ),
+            if (!useMicroDefault) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: InkWell(
+                  onTap: onMicroDrill,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      '時間不多？只練 3 題（1 分鐘） →',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SplitPracticeBar extends StatelessWidget {
+  const _SplitPracticeBar({
+    required this.activeUnitCount,
+    required this.onLightReview,
+    required this.onConjugationSprint,
+  });
+
+  final int activeUnitCount;
+  final VoidCallback onLightReview;
+  final VoidCallback onConjugationSprint;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = KotonohaPalette.of(context);
+
+    return Card(
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: onLightReview,
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(18),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.refresh_rounded,
+                        size: 19,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '輕鬆複習',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '已學 $activeUnitCount 課 · 6 題',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            VerticalDivider(width: 1, thickness: 0.9, color: palette.hairline),
+            Expanded(
+              child: InkWell(
+                onTap: onConjugationSprint,
+                borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(18),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.bolt_rounded,
+                        size: 19,
+                        color: palette.inflectionAccent,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '動詞活用',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '自選形態與詞類',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuietCueStrip extends StatelessWidget {
+  const _QuietCueStrip({
+    required this.eyebrow,
     required this.title,
-    required this.subtitle,
+    required this.trailing,
+    required this.accentColor,
     required this.onTap,
   });
 
-  final IconData icon;
-  final Color iconBg;
-  final Color iconColor;
+  final String eyebrow;
   final String title;
-  final String subtitle;
+  final String trailing;
+  final Color accentColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+          child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 3,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: iconColor, size: 20),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
+                  color: accentColor,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eyebrow,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
-                subtitle,
+                '$trailing →',
                 style: TextStyle(
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant,
-                  height: 1.35,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.primary,
                 ),
               ),
             ],
@@ -609,100 +660,95 @@ class _RhythmCard extends StatelessWidget {
   }
 }
 
-class _UpcomingLessonTile extends StatelessWidget {
-  const _UpcomingLessonTile({
+class _UpcomingLessonCard extends StatelessWidget {
+  const _UpcomingLessonCard({
     required this.unit,
     required this.isStudying,
-    required this.palette,
+    required this.onTap,
   });
 
   final LessonUnit unit;
   final bool isStudying;
-  final KotonohaPalette palette;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return ColoredBox(
-      color: scheme.surfaceContainerLow,
-      child: OverflowBox(
-        minWidth: 244,
-        maxWidth: 244,
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isStudying
-                          ? scheme.primaryContainer
-                          : scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      isStudying ? '${unit.code} · 學習中' : unit.code,
+    final palette = KotonohaPalette.of(context);
+    return SizedBox(
+      width: 212,
+      child: Material(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: palette.hairline, width: 0.9),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      unit.code,
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: isStudying
-                            ? scheme.onPrimaryContainer
-                            : scheme.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                        color: scheme.primary,
                       ),
                     ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${unit.grammarPoints.length} 個重點',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: scheme.onSurfaceVariant,
+                    if (isStudying) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '· 學習中',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: palette.komorebi,
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    Text(
+                      '${unit.grammarPoints.length} 重點',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  unit.titleJp,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KotonohaTheme.jpTextStyle(
+                    context,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                unit.titleJp,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: KotonohaTheme.jpTextStyle(
-                  context,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  height: 1.25,
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                unit.titleZh,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
+                const SizedBox(height: 3),
+                Text(
+                  unit.titleZh,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              Text(
-                unit.coreQuestionZh,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant,
-                  height: 1.35,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
