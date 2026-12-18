@@ -26,7 +26,9 @@ import 'package:kotonoha/ui/widgets/washi_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Unified one-handed practice stage supporting all 5 drill types.
+/// Precision two-zone one-handed practice stage across all 6 drill types:
+/// - Upper canvas: breathable Japanese prompt floating directly on washi paper.
+/// - Lower thumb dock: tactile choices, typing, or editorial feedback panel.
 class DrillScreen extends StatefulWidget {
   const DrillScreen({required this.plan, super.key});
 
@@ -112,118 +114,153 @@ class _DrillScreenState extends State<DrillScreen> {
     return WashiBackdrop(
       child: Scaffold(
         body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _vm,
-            builder: (context, _) {
-              final item = _vm.currentItem;
-              if (item == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final unit = curriculum.unitById(item.unitId);
-              final furiVisibility = _effectiveFurigana(_vm.revealed);
+          child: LayoutBuilder(
+            builder: (context, outerConstraints) {
+              final maxDockHeight = (outerConstraints.maxHeight * 0.56).clamp(
+                0.0,
+                outerConstraints.maxHeight,
+              );
+              return ListenableBuilder(
+                listenable: _vm,
+                builder: (context, _) {
+                  final item = _vm.currentItem;
+                  if (item == null) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final unit = curriculum.unitById(item.unitId);
+                  final furiVisibility = _effectiveFurigana(_vm.revealed);
 
-              return Column(
-                children: [
-                  _TopBar(
-                    title: _vm.plan.title,
-                    unitCode: unit?.code ?? '',
-                    kindLabel: item.kind.labelZh,
-                    isRequeued: _vm.isRequeuedTurn,
-                    index: _vm.currentIndex + 1,
-                    total: _vm.totalQueueLength,
-                    progress: _vm.progressFraction,
-                    furiganaMode: _vm.furiganaMode,
-                    quietMode: _vm.quietMode,
-                    showTypingToggle: item is ConjugationDrill,
-                    typingMode: _vm.typingMode,
-                    onClose: () => Navigator.of(context).pop(),
-                    onCycleFurigana: _vm.cycleFuriganaMode,
-                    onToggleQuietMode: () => unawaited(_vm.toggleQuietMode()),
-                    onToggleTyping: _vm.toggleTypingMode,
-                  ),
-                  Expanded(
-                    child: EditorialColumn(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            AnimatedSwitcher(
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 240),
-                              transitionBuilder: (child, anim) =>
-                                  FadeTransition(
-                                    opacity: anim,
-                                    child: SlideTransition(
-                                      position:
-                                          Tween<Offset>(
-                                            begin: const Offset(0.04, 0),
-                                            end: Offset.zero,
-                                          ).animate(
-                                            CurvedAnimation(
-                                              parent: anim,
-                                              curve: Curves.easeOutCubic,
+                  return Column(
+                    children: [
+                      _TopBar(
+                        unitCode: unit?.code ?? '',
+                        kindLabel: item.kind.labelZh,
+                        isRequeued: _vm.isRequeuedTurn,
+                        index: _vm.currentIndex + 1,
+                        total: _vm.totalQueueLength,
+                        progress: _vm.progressFraction,
+                        furiganaMode: _vm.furiganaMode,
+                        quietMode: _vm.quietMode,
+                        showTypingToggle: item is ConjugationDrill,
+                        typingMode: _vm.typingMode,
+                        onClose: () => Navigator.of(context).pop(),
+                        onCycleFurigana: _vm.cycleFuriganaMode,
+                        onToggleQuietMode: () =>
+                            unawaited(_vm.toggleQuietMode()),
+                        onToggleTyping: _vm.toggleTypingMode,
+                      ),
+                      // Upper editorial prompt stage: breathes centered on the paper.
+                      Expanded(
+                        child: EditorialColumn(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              return SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 16,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: (constraints.maxHeight - 32)
+                                        .clamp(0.0, double.infinity),
+                                  ),
+                                  child: Center(
+                                    child: AnimatedSwitcher(
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 220),
+                                      transitionBuilder: (child, anim) =>
+                                          FadeTransition(
+                                            opacity: anim,
+                                            child: SlideTransition(
+                                              position:
+                                                  Tween<Offset>(
+                                                    begin: const Offset(
+                                                      0.03,
+                                                      0,
+                                                    ),
+                                                    end: Offset.zero,
+                                                  ).animate(
+                                                    CurvedAnimation(
+                                                      parent: anim,
+                                                      curve:
+                                                          Curves.easeOutCubic,
+                                                    ),
+                                                  ),
+                                              child: child,
                                             ),
                                           ),
-                                      child: child,
+                                      child: ShakeOnTrigger(
+                                        key: ValueKey(
+                                          '${item.id}-${_vm.currentIndex}',
+                                        ),
+                                        trigger:
+                                            _vm.revealed && !_vm.currentCorrect,
+                                        child: _buildPromptStage(
+                                          context: context,
+                                          item: item,
+                                          furiganaVisibility: furiVisibility,
+                                          scheme: scheme,
+                                          palette: palette,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                              child: ShakeOnTrigger(
-                                key: ValueKey('${item.id}-${_vm.currentIndex}'),
-                                trigger: _vm.revealed && !_vm.currentCorrect,
-                                child: _buildDrillBody(
-                                  context: context,
-                                  item: item,
-                                  furiganaVisibility: furiVisibility,
-                                  scheme: scheme,
-                                  palette: palette,
                                 ),
-                              ),
-                            ),
-                            if (_vm.revealed) ...[
-                              const SizedBox(height: 18),
-                              _FeedbackCard(
-                                item: item,
-                                correct: _vm.currentCorrect,
-                                isRequeuedTurn: _vm.isRequeuedTurn,
-                                matchedAlternativeOrder:
-                                    _vm.matchedAlternativeOrder,
-                                countedForMastery:
-                                    _vm.lastOutcomeCountedForMastery,
-                                dualSlot1Correct: _vm.dualSlot1Correct,
-                                dualSlot2Correct: _vm.dualSlot2Correct,
-                                furiganaVisibility: furiVisibility,
-                                speechSpeed: _vm.speechSpeed,
-                                isSpeaking: _vm.isSpeaking,
-                                onSpeak: () => unawaited(_vm.speakCurrent()),
-                                onToggleSpeed: () =>
-                                    unawaited(_vm.toggleSpeechSpeed()),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_vm.revealed)
-                    EditorialColumn(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _handleNext,
-                            child: Text(
-                              _vm.currentIndex + 1 >= _vm.totalQueueLength
-                                  ? '完成結算'
-                                  : '下一題',
-                            ),
+                              );
+                            },
                           ),
                         ),
                       ),
-                    ),
-                ],
+                      // Lower thumb-zone dock: tactile answer deck or editorial feedback.
+                      EditorialColumn(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: maxDockHeight),
+                          child: _vm.revealed
+                              ? _FeedbackDock(
+                                  item: item,
+                                  correct: _vm.currentCorrect,
+                                  isRequeuedTurn: _vm.isRequeuedTurn,
+                                  matchedAlternativeOrder:
+                                      _vm.matchedAlternativeOrder,
+                                  countedForMastery:
+                                      _vm.lastOutcomeCountedForMastery,
+                                  dualSlot1Correct: _vm.dualSlot1Correct,
+                                  dualSlot2Correct: _vm.dualSlot2Correct,
+                                  furiganaVisibility: furiVisibility,
+                                  speechSpeed: _vm.speechSpeed,
+                                  isSpeaking: _vm.isSpeaking,
+                                  isLastItem:
+                                      _vm.currentIndex + 1 >=
+                                      _vm.totalQueueLength,
+                                  onSpeak: () => unawaited(_vm.speakCurrent()),
+                                  onToggleSpeed: () =>
+                                      unawaited(_vm.toggleSpeechSpeed()),
+                                  onNext: _handleNext,
+                                )
+                              : SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    20,
+                                  ),
+                                  child: _buildAnswerDock(
+                                    context: context,
+                                    item: item,
+                                    furiganaVisibility: furiVisibility,
+                                    scheme: scheme,
+                                    palette: palette,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -232,7 +269,7 @@ class _DrillScreenState extends State<DrillScreen> {
     );
   }
 
-  Widget _buildDrillBody({
+  Widget _buildPromptStage({
     required BuildContext context,
     required DrillItem item,
     required FuriganaVisibility furiganaVisibility,
@@ -240,517 +277,237 @@ class _DrillScreenState extends State<DrillScreen> {
     required KotonohaPalette palette,
   }) {
     return switch (item) {
-      final ParticleDrill d => _buildParticle(
+      final ParticleDrill d => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            d.promptZh,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 22),
+          FuriganaText(
+            _vm.revealed ? d.fullSentence : d.sentenceTemplate,
+            visibility: furiganaVisibility,
+            fontSize: 27,
+            textAlign: TextAlign.center,
+            highlightBlank: !_vm.revealed,
+            onPeek: _vm.markFuriganaPeeked,
+          ),
+          if (!_vm.revealed &&
+              furiganaVisibility == FuriganaVisibility.tapToReveal)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(
+                '輕點漢字可查看振假名',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                ),
+              ),
+            ),
+        ],
+      ),
+      final ConjugationDrill d => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${d.wordClass.labelZh}  ·  ${d.targetForm.labelZh}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+              color: palette.inflectionAccent,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            d.baseWritten,
+            style: KotonohaTheme.jpTextStyle(
+              context,
+              fontSize: 40,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${d.baseReading}　·　${d.meaningZh}',
+            style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+      final BuildSentenceDrill d => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '組成日文句子',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: scheme.primary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            d.promptZh,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 20),
+          TileSentenceBuilder(
+            tiles: d.tiles,
+            chosenTileIndices: _vm.chosenTileIndices,
+            disabled: _vm.revealed,
+            furiganaVisibility: furiganaVisibility,
+            onTapBankTile: _vm.tapBankTile,
+            onTapChosenPosition: _vm.tapChosenTile,
+            onClear: _vm.clearChosenTiles,
+            onPeekFurigana: _vm.markFuriganaPeeked,
+          ),
+        ],
+      ),
+      final ErrorDebugDrill d => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            _vm.selectedErrorSegmentIndex == d.errorIndex && !_vm.revealed
+                ? '抓到了 · 請在下方選出正確改法'
+                : '步驟 1 · 點出句子裡出錯的那一塊',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: _vm.selectedErrorSegmentIndex == d.errorIndex
+                  ? palette.successTone
+                  : palette.errorTone,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            d.promptZh,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              color: scheme.onSurfaceVariant,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 20),
+          TapToFixSentence(
+            segments: d.segments,
+            selectedSegmentIndex: _vm.selectedErrorSegmentIndex,
+            errorIndex: d.errorIndex,
+            revealed: _vm.revealed,
+            furiganaVisibility: furiganaVisibility,
+            onSelectSegment: (i) => unawaited(_vm.selectErrorSegment(i)),
+            onPeekFurigana: _vm.markFuriganaPeeked,
+          ),
+        ],
+      ),
+      final ListenDrill d => _buildListenPrompt(
         d,
         furiganaVisibility,
         scheme,
         palette,
       ),
-      final ConjugationDrill d => _buildConjugation(d, scheme, palette),
-      final BuildSentenceDrill d => _buildSentence(
+      final DualSlotDrill d => _buildDualSlotPrompt(
         d,
         furiganaVisibility,
         scheme,
-        palette,
-      ),
-      final ErrorDebugDrill d => _buildErrorDebug(
-        d,
-        furiganaVisibility,
-        scheme,
-        palette,
-      ),
-      final ListenDrill d => _buildListen(
-        d,
-        furiganaVisibility,
-        scheme,
-        palette,
-      ),
-      final DualSlotDrill d => _buildDualSlot(
-        d,
-        furiganaVisibility,
-        scheme,
-        palette,
       ),
     };
   }
 
-  Widget _buildParticle(
-    ParticleDrill drill,
-    FuriganaVisibility furiganaVisibility,
-    ColorScheme scheme,
-    KotonohaPalette palette,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-            child: Column(
-              children: [
-                Text(
-                  drill.promptZh,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FuriganaText(
-                  _vm.revealed ? drill.fullSentence : drill.sentenceTemplate,
-                  visibility: furiganaVisibility,
-                  fontSize: 24,
-                  textAlign: TextAlign.center,
-                  highlightBlank: !_vm.revealed,
-                  onPeek: _vm.markFuriganaPeeked,
-                ),
-                if (!_vm.revealed &&
-                    furiganaVisibility == FuriganaVisibility.tapToReveal)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      '輕點漢字可查看振假名',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 2.3,
-          children: [
-            for (var i = 0; i < drill.options.length; i++)
-              _OptionTile(
-                label: drill.options[i],
-                useJpFont: true,
-                furiganaVisibility: furiganaVisibility,
-                state: _optionState(i, drill.correctIndex),
-                onTap: _vm.revealed
-                    ? null
-                    : () => unawaited(_vm.selectOption(i)),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildConjugation(
-    ConjugationDrill drill,
-    ColorScheme scheme,
-    KotonohaPalette palette,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _TagChip(
-                      text: drill.wordClass.labelZh,
-                      bg: scheme.surfaceContainerHigh,
-                      fg: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    _TagChip(
-                      text: drill.targetForm.labelZh,
-                      bg: palette.inflectionSoft,
-                      fg: palette.inflectionAccent,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  drill.baseWritten,
-                  style: KotonohaTheme.jpTextStyle(
-                    context,
-                    fontSize: 34,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${drill.baseReading}　·　${drill.meaningZh}',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        if (_vm.typingMode)
-          KanaTypingField(
-            controller: _typingController,
-            enabled: !_vm.revealed,
-            onSubmit: () =>
-                unawaited(_vm.submitConjugationTyping(_typingController.text)),
-          )
-        else if (!_vm.conjugationChoicesShown && !_vm.revealed)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainer,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: palette.hairline),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      '先在心裡完成變形',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '想好後點下方展開選項驗證，或切右上角鍵盤直接手打',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.tonal(
-                onPressed: _vm.revealConjugationChoices,
-                child: const Text('顯示選項驗證'),
-              ),
-            ],
-          )
-        else
-          Column(
-            children: [
-              for (var i = 0; i < drill.options.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _ConjugationOptionCard(
-                    option: drill.options[i],
-                    showHighlight: _vm.revealed,
-                    state: _optionState(i, drill.correctIndex),
-                    onTap: _vm.revealed
-                        ? null
-                        : () => unawaited(_vm.selectOption(i)),
-                  ),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-
-  Widget _buildSentence(
-    BuildSentenceDrill drill,
-    FuriganaVisibility furiganaVisibility,
-    ColorScheme scheme,
-    KotonohaPalette palette,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-            child: Column(
-              children: [
-                Text(
-                  '請組成對應的日文句子',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  drill.promptZh,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        TileSentenceBuilder(
-          tiles: drill.tiles,
-          chosenTileIndices: _vm.chosenTileIndices,
-          disabled: _vm.revealed,
-          furiganaVisibility: furiganaVisibility,
-          onTapBankTile: _vm.tapBankTile,
-          onTapChosenPosition: _vm.tapChosenTile,
-          onClear: _vm.clearChosenTiles,
-          onPeekFurigana: _vm.markFuriganaPeeked,
-        ),
-        if (!_vm.revealed) ...[
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: _vm.chosenTileIndices.isEmpty
-                ? null
-                : () => unawaited(_vm.submitBuildSentence()),
-            child: const Text('確認語序'),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildErrorDebug(
-    ErrorDebugDrill drill,
-    FuriganaVisibility furiganaVisibility,
-    ColorScheme scheme,
-    KotonohaPalette palette,
-  ) {
-    final pickedCorrectSegment =
-        _vm.selectedErrorSegmentIndex == drill.errorIndex;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
-            child: Column(
-              children: [
-                _TagChip(
-                  text: pickedCorrectSegment && !_vm.revealed
-                      ? '抓到了！請選出正確改法'
-                      : '步驟 1：點出句子裡出錯的那一塊',
-                  bg: pickedCorrectSegment
-                      ? palette.successSoft
-                      : palette.errorSoft,
-                  fg: pickedCorrectSegment
-                      ? palette.successTone
-                      : palette.errorTone,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  drill.promptZh,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TapToFixSentence(
-                  segments: drill.segments,
-                  selectedSegmentIndex: _vm.selectedErrorSegmentIndex,
-                  errorIndex: drill.errorIndex,
-                  revealed: _vm.revealed,
-                  furiganaVisibility: furiganaVisibility,
-                  onSelectSegment: (i) => unawaited(_vm.selectErrorSegment(i)),
-                  onPeekFurigana: _vm.markFuriganaPeeked,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (pickedCorrectSegment || _vm.revealed) ...[
-          const SizedBox(height: 16),
-          Text(
-            '步驟 2：選擇正確修正',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < drill.corrections.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _OptionTile(
-                label: drill.corrections[i],
-                useJpFont: true,
-                furiganaVisibility: furiganaVisibility,
-                state: _optionState(i, drill.correctCorrectionIndex),
-                onTap: _vm.revealed
-                    ? null
-                    : () => unawaited(_vm.selectOption(i)),
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildListen(
+  Widget _buildListenPrompt(
     ListenDrill drill,
     FuriganaVisibility furiganaVisibility,
     ColorScheme scheme,
     KotonohaPalette palette,
   ) {
     final showTranscript = _vm.revealed || _vm.transcriptRevealed;
-    final showSpeakFirst =
-        drill.isResponsePrompt && !_vm.responseOptionsShown && !_vm.revealed;
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+        Text(
+          drill.promptZh,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14.5,
+            color: scheme.onSurfaceVariant,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 22),
+        SpeakPillButton(
+          onPlay: () => unawaited(_vm.speakCurrent()),
+          speed: _vm.speechSpeed,
+          onToggleSpeed: () => unawaited(_vm.toggleSpeechSpeed()),
+          isPlaying: _vm.isSpeaking,
+          label: _vm.quietMode ? '安靜模式中' : '再聽一次',
+        ),
+        if (_vm.listenAudioUnavailable && !_vm.revealed) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.warningSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Column(
               children: [
                 Text(
-                  drill.promptZh,
+                  _vm.quietMode
+                      ? '已開啟安靜模式，這題不計分也不影響熟練度。'
+                      : '這台裝置目前無法播放日語語音，這題不會扣分或列入錯題。',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 14,
-                    color: scheme.onSurfaceVariant,
+                    fontSize: 12,
+                    color: palette.warningTone,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 18),
-                SpeakPillButton(
-                  onPlay: () => unawaited(_vm.speakCurrent()),
-                  speed: _vm.speechSpeed,
-                  onToggleSpeed: () => unawaited(_vm.toggleSpeechSpeed()),
-                  isPlaying: _vm.isSpeaking,
-                  label: _vm.quietMode ? '安靜模式中' : '再聽一次',
-                ),
-                if (_vm.listenAudioUnavailable && !_vm.revealed) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.warningSoft,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          _vm.quietMode
-                              ? '已開啟安靜模式，這題不計分也不影響熟練度。'
-                              : '這台裝置目前無法播放日語語音，這題不會扣分或列入錯題。',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.warningTone,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (!_vm.transcriptRevealed) ...[
-                          const SizedBox(height: 6),
-                          TextButton(
-                            onPressed: _vm.revealListenTranscript,
-                            child: const Text('改看日文原句作答'),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-                if (showTranscript) ...[
-                  const SizedBox(height: 18),
-                  FuriganaText(
-                    drill.transcript,
-                    visibility: furiganaVisibility,
-                    fontSize: 21,
-                    textAlign: TextAlign.center,
+                if (!_vm.transcriptRevealed) ...[
+                  const SizedBox(height: 4),
+                  TextButton(
+                    onPressed: _vm.revealListenTranscript,
+                    child: const Text('改看日文原句作答'),
                   ),
                 ],
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        if (showSpeakFirst)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: palette.hairline),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '先試著自己用日文回答',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '聽完對方說的話，先在心裡或輕聲說出回應，再展開選項驗證。',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: scheme.onSurfaceVariant,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.tonal(
-                  onPressed: _vm.revealResponseOptions,
-                  child: const Text('我說完了，看選項驗證'),
-                ),
-              ],
-            ),
-          )
-        else
-          for (var i = 0; i < drill.options.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _OptionTile(
-                label: drill.options[i],
-                useJpFont: drill.isResponsePrompt,
-                furiganaVisibility: furiganaVisibility,
-                state: _optionState(i, drill.correctIndex),
-                onTap: _vm.revealed
-                    ? null
-                    : () => unawaited(_vm.selectOption(i)),
-              ),
-            ),
+        ],
+        if (showTranscript) ...[
+          const SizedBox(height: 20),
+          FuriganaText(
+            drill.transcript,
+            visibility: furiganaVisibility,
+            fontSize: 23,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildDualSlot(
+  Widget _buildDualSlotPrompt(
     DualSlotDrill drill,
     FuriganaVisibility furiganaVisibility,
     ColorScheme scheme,
-    KotonohaPalette palette,
   ) {
     String previewTemplate() {
       if (_vm.revealed) return drill.fullSentence;
@@ -765,6 +522,203 @@ class _DrillScreenState extends State<DrillScreen> {
       return '${parts[0]}$s1${parts[1]}$s2${parts[2]}';
     }
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          drill.promptZh,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            color: scheme.onSurfaceVariant,
+            fontWeight: FontWeight.w500,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 20),
+        FuriganaText(
+          previewTemplate(),
+          visibility: furiganaVisibility,
+          fontSize: 24,
+          textAlign: TextAlign.center,
+          highlightBlank: !_vm.revealed,
+          onPeek: _vm.markFuriganaPeeked,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAnswerDock({
+    required BuildContext context,
+    required DrillItem item,
+    required FuriganaVisibility furiganaVisibility,
+    required ColorScheme scheme,
+    required KotonohaPalette palette,
+  }) {
+    return switch (item) {
+      final ParticleDrill d => GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 2.35,
+        children: [
+          for (var i = 0; i < d.options.length; i++)
+            _OptionTile(
+              label: d.options[i],
+              useJpFont: true,
+              furiganaVisibility: furiganaVisibility,
+              state: _optionState(i, d.correctIndex),
+              onTap: () => unawaited(_vm.selectOption(i)),
+            ),
+        ],
+      ),
+      final ConjugationDrill d => _buildConjugationDock(d, scheme),
+      final BuildSentenceDrill _ => SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _vm.chosenTileIndices.isEmpty
+              ? null
+              : () => unawaited(_vm.submitBuildSentence()),
+          child: const Text('確認語序'),
+        ),
+      ),
+      final ErrorDebugDrill d =>
+        _vm.selectedErrorSegmentIndex == d.errorIndex
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '步驟 2 · 選擇正確修正',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (var i = 0; i < d.corrections.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _OptionTile(
+                        label: d.corrections[i],
+                        useJpFont: true,
+                        furiganaVisibility: furiganaVisibility,
+                        state: _optionState(i, d.correctCorrectionIndex),
+                        onTap: () => unawaited(_vm.selectOption(i)),
+                      ),
+                    ),
+                ],
+              )
+            : const SizedBox.shrink(),
+      final ListenDrill d => _buildListenDock(
+        d,
+        furiganaVisibility,
+        scheme,
+        palette,
+      ),
+      final DualSlotDrill d => _buildDualSlotDock(
+        d,
+        furiganaVisibility,
+        scheme,
+        palette,
+      ),
+    };
+  }
+
+  Widget _buildConjugationDock(ConjugationDrill drill, ColorScheme scheme) {
+    if (_vm.typingMode) {
+      return KanaTypingField(
+        controller: _typingController,
+        enabled: !_vm.revealed,
+        onSubmit: () =>
+            unawaited(_vm.submitConjugationTyping(_typingController.text)),
+      );
+    }
+    if (!_vm.conjugationChoicesShown) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '先在心裡完成變形，再展開選項驗證（或點右上角鍵盤手打）',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: _vm.revealConjugationChoices,
+            child: const Text('顯示選項驗證'),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < drill.options.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _ConjugationOptionCard(
+              option: drill.options[i],
+              showHighlight: _vm.revealed,
+              state: _optionState(i, drill.correctIndex),
+              onTap: () => unawaited(_vm.selectOption(i)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildListenDock(
+    ListenDrill drill,
+    FuriganaVisibility furiganaVisibility,
+    ColorScheme scheme,
+    KotonohaPalette palette,
+  ) {
+    if (drill.isResponsePrompt && !_vm.responseOptionsShown) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '先試著輕聲或心裡用日文回答對方',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: _vm.revealResponseOptions,
+            child: const Text('我說完了，看選項驗證'),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        for (var i = 0; i < drill.options.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _OptionTile(
+              label: drill.options[i],
+              useJpFont: drill.isResponsePrompt,
+              furiganaVisibility: furiganaVisibility,
+              state: _optionState(i, drill.correctIndex),
+              onTap: () => unawaited(_vm.selectOption(i)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildDualSlotDock(
+    DualSlotDrill drill,
+    FuriganaVisibility furiganaVisibility,
+    ColorScheme scheme,
+    KotonohaPalette palette,
+  ) {
     _OptionVisualState dualOptionState(int idx, int? selected, int correctIdx) {
       if (!_vm.revealed) {
         return idx == selected
@@ -779,43 +733,15 @@ class _DrillScreenState extends State<DrillScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-            child: Column(
-              children: [
-                Text(
-                  drill.promptZh,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FuriganaText(
-                  previewTemplate(),
-                  visibility: furiganaVisibility,
-                  fontSize: 22,
-                  textAlign: TextAlign.center,
-                  highlightBlank: !_vm.revealed,
-                  onPeek: _vm.markFuriganaPeeked,
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
         Text(
           '① ${drill.slot1LabelZh}',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: scheme.primary,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(
           children: [
             for (var i = 0; i < drill.slot1Options.length; i++) ...[
@@ -830,25 +756,25 @@ class _DrillScreenState extends State<DrillScreen> {
                     _vm.selectedSlot1,
                     drill.slot1CorrectIndex,
                   ),
-                  onTap: _vm.revealed ? null : () => _vm.selectDualSlot1(i),
+                  onTap: () => _vm.selectDualSlot1(i),
                 ),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Text(
           '② ${drill.slot2LabelZh}',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: palette.inflectionAccent,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         for (var i = 0; i < drill.slot2Options.length; i++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 7),
             child: _OptionTile(
               label: drill.slot2Options[i],
               useJpFont: true,
@@ -858,18 +784,16 @@ class _DrillScreenState extends State<DrillScreen> {
                 _vm.selectedSlot2,
                 drill.slot2CorrectIndex,
               ),
-              onTap: _vm.revealed ? null : () => _vm.selectDualSlot2(i),
+              onTap: () => _vm.selectDualSlot2(i),
             ),
           ),
-        if (!_vm.revealed) ...[
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: (_vm.selectedSlot1 != null && _vm.selectedSlot2 != null)
-                ? () => unawaited(_vm.submitDualSlot())
-                : null,
-            child: const Text('確認兩格答案'),
-          ),
-        ],
+        const SizedBox(height: 6),
+        FilledButton(
+          onPressed: (_vm.selectedSlot1 != null && _vm.selectedSlot2 != null)
+              ? () => unawaited(_vm.submitDualSlot())
+              : null,
+          child: const Text('確認兩格答案'),
+        ),
       ],
     );
   }
@@ -884,7 +808,6 @@ class _DrillScreenState extends State<DrillScreen> {
 
 class _TopBar extends StatelessWidget {
   const _TopBar({
-    required this.title,
     required this.unitCode,
     required this.kindLabel,
     required this.isRequeued,
@@ -901,7 +824,6 @@ class _TopBar extends StatelessWidget {
     required this.onToggleTyping,
   });
 
-  final String title;
   final String unitCode;
   final String kindLabel;
   final bool isRequeued;
@@ -927,15 +849,27 @@ class _TopBar extends StatelessWidget {
       FuriganaPreference.off => '振假名：關',
     };
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      child: Column(
-        children: [
-          Row(
+    return Column(
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: progress),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, value, _) => LinearProgressIndicator(
+            value: value,
+            minHeight: 2.5,
+            backgroundColor: palette.hairline.withValues(alpha: 0.6),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 10, 2),
+          child: Row(
             children: [
               IconButton(
                 onPressed: onClose,
-                icon: const Icon(Icons.close_rounded),
+                icon: const Icon(Icons.close_rounded, size: 21),
                 tooltip: '離開操練',
               ),
               Expanded(
@@ -949,20 +883,25 @@ class _TopBar extends StatelessWidget {
                             unitCode,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
                               color: scheme.primary,
                             ),
                           ),
                           const SizedBox(width: 6),
                         ],
-                        Text(
-                          isRequeued ? '$kindLabel · 再確認一次' : kindLabel,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: isRequeued
-                                ? palette.warningTone
-                                : scheme.onSurface,
+                        Flexible(
+                          child: Text(
+                            isRequeued ? '$kindLabel · 再確認一次' : kindLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: isRequeued
+                                  ? palette.warningTone
+                                  : scheme.onSurface,
+                            ),
                           ),
                         ),
                       ],
@@ -985,7 +924,7 @@ class _TopBar extends StatelessWidget {
                     typingMode
                         ? Icons.touch_app_rounded
                         : Icons.keyboard_alt_outlined,
-                    size: 20,
+                    size: 19,
                   ),
                 ),
               IconButton(
@@ -995,40 +934,22 @@ class _TopBar extends StatelessWidget {
                   quietMode
                       ? Icons.volume_off_rounded
                       : Icons.volume_up_outlined,
-                  size: 20,
+                  size: 19,
                   color: quietMode ? scheme.primary : null,
                 ),
               ),
               TextButton(
                 onPressed: onCycleFurigana,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 34),
                 ),
                 child: Text(furiLabel, style: const TextStyle(fontSize: 12)),
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0, end: progress),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
-                builder: (context, value, _) => LinearProgressIndicator(
-                  value: value,
-                  minHeight: 4,
-                  backgroundColor: palette.hairline,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1092,18 +1013,18 @@ class _OptionTile extends StatelessWidget {
       opacity: opacity,
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: border,
-                width: state == _OptionVisualState.idle ? 1.1 : 1.8,
+                width: state == _OptionVisualState.idle ? 0.9 : 1.6,
               ),
             ),
             alignment: Alignment.center,
@@ -1111,7 +1032,7 @@ class _OptionTile extends StatelessWidget {
                 ? FuriganaText(
                     label,
                     visibility: furiganaVisibility,
-                    fontSize: useJpFont ? 19 : 15,
+                    fontSize: useJpFont ? 18.5 : 15,
                     fontWeight: FontWeight.w600,
                     color: fg,
                     useJpFont: useJpFont,
@@ -1124,13 +1045,13 @@ class _OptionTile extends StatelessWidget {
                     style: useJpFont
                         ? KotonohaTheme.jpTextStyle(
                             context,
-                            fontSize: 19,
+                            fontSize: 18.5,
                             fontWeight: FontWeight.w600,
                             color: fg,
                             height: 1.3,
                           )
                         : TextStyle(
-                            fontSize: 15,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w600,
                             color: fg,
                             height: 1.35,
@@ -1188,18 +1109,18 @@ class _ConjugationOptionCard extends StatelessWidget {
       opacity: opacity,
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: border,
-                width: state == _OptionVisualState.idle ? 1.1 : 1.8,
+                width: state == _OptionVisualState.idle ? 0.9 : 1.6,
               ),
             ),
             child: showHighlight
@@ -1207,7 +1128,7 @@ class _ConjugationOptionCard extends StatelessWidget {
                     stem: option.stem,
                     inflection: option.inflection,
                     reading: option.reading,
-                    fontSize: 21,
+                    fontSize: 20,
                     centered: true,
                   )
                 : Column(
@@ -1216,7 +1137,7 @@ class _ConjugationOptionCard extends StatelessWidget {
                         option.written,
                         style: KotonohaTheme.jpTextStyle(
                           context,
-                          fontSize: 21,
+                          fontSize: 20,
                           fontWeight: FontWeight.w600,
                           height: 1.25,
                         ),
@@ -1238,8 +1159,8 @@ class _ConjugationOptionCard extends StatelessWidget {
   }
 }
 
-class _FeedbackCard extends StatelessWidget {
-  const _FeedbackCard({
+class _FeedbackDock extends StatelessWidget {
+  const _FeedbackDock({
     required this.item,
     required this.correct,
     required this.isRequeuedTurn,
@@ -1250,8 +1171,10 @@ class _FeedbackCard extends StatelessWidget {
     required this.furiganaVisibility,
     required this.speechSpeed,
     required this.isSpeaking,
+    required this.isLastItem,
     required this.onSpeak,
     required this.onToggleSpeed,
+    required this.onNext,
   });
 
   final DrillItem item;
@@ -1264,8 +1187,10 @@ class _FeedbackCard extends StatelessWidget {
   final FuriganaVisibility furiganaVisibility;
   final SpeechSpeed speechSpeed;
   final bool isSpeaking;
+  final bool isLastItem;
   final VoidCallback onSpeak;
   final VoidCallback onToggleSpeed;
+  final VoidCallback onNext;
 
   String? _diagnosticNote() {
     if (!countedForMastery) {
@@ -1294,140 +1219,97 @@ class _FeedbackCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
-    final accentBg = correct ? palette.successSoft : palette.errorSoft;
     final accentFg = correct ? palette.successTone : palette.errorTone;
 
     return Semantics(
       liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: accentFg.withValues(alpha: 0.6),
-            width: 1.4,
-          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: palette.hairline, width: 0.9)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 3.5,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: accentFg,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                  decoration: BoxDecoration(
-                    color: accentBg,
-                    borderRadius: BorderRadius.circular(10),
+                  const SizedBox(width: 8),
+                  Text(
+                    correct ? '答對了' : '看看差異',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: accentFg,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        correct
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.lightbulb_outline_rounded,
-                        size: 16,
-                        color: accentFg,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        correct ? '答對了' : '看看差異',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: accentFg,
-                        ),
-                      ),
-                    ],
+                  const Spacer(),
+                  SpeakPillButton(
+                    onPlay: onSpeak,
+                    speed: speechSpeed,
+                    onToggleSpeed: onToggleSpeed,
+                    isPlaying: isSpeaking,
+                    label: item is ListenDrill ? '重聽' : '聽整句',
                   ),
-                ),
-                const Spacer(),
-                SpeakPillButton(
-                  onPlay: onSpeak,
-                  speed: speechSpeed,
-                  onToggleSpeed: onToggleSpeed,
-                  isPlaying: isSpeaking,
-                  label: item is ListenDrill ? '重聽' : '聽整句',
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_diagnosticNote() case final note?) ...[
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
+                ],
+              ),
+              if (_diagnosticNote() case final note?) ...[
+                const SizedBox(height: 10),
+                Text(
                   note,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
+              ],
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: onSpeak,
+                behavior: HitTestBehavior.opaque,
+                child: item is ConjugationDrill
+                    ? InflectionHighlightText(
+                        stem: (item as ConjugationDrill).correctOption.stem,
+                        inflection:
+                            (item as ConjugationDrill).correctOption.inflection,
+                        reading:
+                            (item as ConjugationDrill).correctOption.reading,
+                      )
+                    : FuriganaText(
+                        item.revealSentence,
+                        visibility: furiganaVisibility,
+                        fontSize: 20,
+                      ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                item.explanationZh,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.6,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: onNext,
+                child: Text(isLastItem ? '完成結算' : '下一題'),
               ),
             ],
-            GestureDetector(
-              onTap: onSpeak,
-              behavior: HitTestBehavior.opaque,
-              child: item is ConjugationDrill
-                  ? InflectionHighlightText(
-                      stem: (item as ConjugationDrill).correctOption.stem,
-                      inflection:
-                          (item as ConjugationDrill).correctOption.inflection,
-                      reading: (item as ConjugationDrill).correctOption.reading,
-                    )
-                  : FuriganaText(
-                      item.revealSentence,
-                      visibility: furiganaVisibility,
-                      fontSize: 21,
-                    ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              item.explanationZh,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.6,
-                color: scheme.onSurface,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _TagChip extends StatelessWidget {
-  const _TagChip({required this.text, required this.bg, required this.fg});
-
-  final String text;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }

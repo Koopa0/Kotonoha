@@ -6,8 +6,8 @@ import 'dart:math';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Light/dark adaptive washi-paper backdrop isolated inside a [RepaintBoundary]
-/// so foreground animations never trigger background grain repaints.
+/// Light/dark adaptive warm washi-paper backdrop with a subtle komorebi light
+/// wash and delicate paper fibers, isolated inside a [RepaintBoundary].
 class WashiBackdrop extends StatelessWidget {
   const WashiBackdrop({required this.child, super.key});
 
@@ -17,8 +17,20 @@ class WashiBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = KotonohaPalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glowColor = Color.lerp(
+      palette.paper,
+      palette.komorebiSoft,
+      isDark ? 0.28 : 0.78,
+    )!;
     return DecoratedBox(
-      decoration: BoxDecoration(color: palette.paper),
+      decoration: BoxDecoration(
+        color: palette.paper,
+        gradient: RadialGradient(
+          center: const Alignment(0.85, -0.88),
+          radius: 1.25,
+          colors: [glowColor, palette.paper],
+        ),
+      ),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -26,7 +38,7 @@ class WashiBackdrop extends StatelessWidget {
             child: CustomPaint(
               painter: _WashiGrainPainter(
                 fleckColor: palette.washiFleck.withValues(
-                  alpha: isDark ? 0.14 : 0.45,
+                  alpha: isDark ? 0.16 : 0.32,
                 ),
               ),
             ),
@@ -66,15 +78,15 @@ class _WashiGrainPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = fleckColor
-      ..strokeWidth = 1.0
+      ..strokeWidth = 0.85
       ..strokeCap = StrokeCap.round;
 
     final rng = Random(20260704);
-    final count = ((size.width * size.height) / 14000).clamp(24, 90).round();
+    final count = ((size.width * size.height) / 11000).clamp(32, 110).round();
     for (var i = 0; i < count; i++) {
       final x = rng.nextDouble() * size.width;
       final y = rng.nextDouble() * size.height;
-      final len = 6 + rng.nextDouble() * 14;
+      final len = 5 + rng.nextDouble() * 13;
       final angle = rng.nextDouble() * pi;
       canvas.drawLine(
         Offset(x, y),

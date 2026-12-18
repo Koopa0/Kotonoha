@@ -24,8 +24,9 @@ import 'package:kotonoha/ui/widgets/washi_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Swipeable lesson walkthrough with rich grammar explanations, per-point
-/// furigana examples, Taiwan-learner tips, and live conjugation lab.
+/// Editorial book-page lesson walkthrough: zero card-in-card clutter,
+/// example-first Japanese typography, bespoke margin-note disclosure, and
+/// embedded live conjugation lab + sound-change matrix.
 class LessonLearnScreen extends StatefulWidget {
   const LessonLearnScreen({
     required this.unit,
@@ -52,7 +53,6 @@ class LessonLearnScreen extends StatefulWidget {
 
 class _LessonLearnScreenState extends State<LessonLearnScreen> {
   static const Map<String, List<String>> _priorityLabEntriesByUnit = {
-    // Showcase all 4 sound changes + the super-exception 行く -> 行って + Ichidan/Kuru.
     'j3-l14': [
       'v-iku',
       'v-kaku',
@@ -62,7 +62,6 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
       'v-taberu',
       'v-kuru',
     ],
-    // Showcase every high-frequency ない exception: 買う->買わない, ある->ない, 来る->こない, する->しない.
     'j3-l17': ['v-kau', 'v-aru', 'v-kuru', 'v-suru', 'v-kaku', 'v-taberu'],
     'j3-l19': ['v-iku', 'v-nomu', 'v-oyogu', 'v-kaku', 'v-taberu', 'v-kuru'],
     'j3-l20': ['v-taberu', 'v-kau', 'v-iku', 'v-aru', 'v-kuru', 'v-suru'],
@@ -110,7 +109,6 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
     unawaited(
       _progressRepo.recordLearnProgress(
         unitId: widget.unit.id,
-        // Reset saved bookmark to 0 once the learner completes the final card.
         pageIndex: isLast ? 0 : pageIndex,
         now: DateTime.now(),
         markActivity: pageIndex >= 1,
@@ -204,7 +202,7 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                     alpha: 0.45,
                   ),
                   leading: Text(
-                    '${i + 1}',
+                    (i + 1).toString().padLeft(2, '0'),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: active ? scheme.primary : scheme.onSurfaceVariant,
@@ -254,7 +252,6 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
     final seen = <String>{};
     final byId = {for (final e in curriculum.lexicon) e.id: e};
 
-    // Prioritize curated showcase & exception verbs for key conjugation units.
     final priorityIds = _priorityLabEntriesByUnit[unit.id] ?? const [];
     for (final id in priorityIds) {
       final e = byId[id];
@@ -307,9 +304,9 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
     ];
 
     final pages = <Widget>[
-      _OverviewCard(unit: unit),
+      _OverviewPage(unit: unit),
       for (final gp in unit.grammarPoints)
-        _GrammarPointCard(
+        _GrammarPointPage(
           point: gp,
           speed: speed,
           isSpeaking: _isSpeaking,
@@ -325,15 +322,15 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
           onSpeak: (text) => unawaited(_speak(text)),
           onToggleSpeed: () => unawaited(_toggleSpeed()),
         ),
-      _ExamplesCard(
+      _ExamplesPage(
         examples: unit.skeleton.examples,
         speed: speed,
         isSpeaking: _isSpeaking,
         onSpeak: (jp) => unawaited(_speak(jp)),
         onToggleSpeed: () => unawaited(_toggleSpeed()),
       ),
-      _PitfallsCard(pitfalls: unit.skeleton.pitfalls),
-      _FinishLearnCard(
+      _PitfallsPage(pitfalls: unit.skeleton.pitfalls),
+      _FinishLearnPage(
         unit: unit,
         status: progressRepo.progress.statusOf(unit.id),
         onMarkStudying: () => unawaited(
@@ -360,58 +357,66 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
           child: EditorialColumn(
             child: Column(
               children: [
+                // Razor-thin top progress ink rule
+                TweenAnimationBuilder<double>(
+                  tween: Tween<double>(
+                    begin: 0,
+                    end: (safeIndex + 1) / pages.length,
+                  ),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 240),
+                  builder: (context, v, _) => LinearProgressIndicator(
+                    value: v,
+                    minHeight: 2.5,
+                    backgroundColor: palette.hairline.withValues(alpha: 0.6),
+                  ),
+                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(10, 6, 16, 4),
                   child: Row(
                     children: [
                       IconButton(
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close_rounded),
+                        icon: const Icon(Icons.close_rounded, size: 21),
                         tooltip: '離開學習',
                       ),
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${unit.code} 學習卡',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onPrimaryContainer,
-                          ),
+                      Text(
+                        unit.code,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: scheme.primary,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Container(
+                          width: 1,
+                          height: 12,
+                          color: palette.hairline,
+                        ),
+                      ),
                       Expanded(
                         child: Text(
                           unit.titleZh,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
                       InkWell(
                         onTap: () => _showCardDirectory(pageTitles, safeIndex),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -419,7 +424,7 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                               Text(
                                 '${safeIndex + 1} / ${pages.length}',
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: scheme.onSurface,
                                 ),
@@ -437,24 +442,6 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween<double>(
-                        begin: 0,
-                        end: (safeIndex + 1) / pages.length,
-                      ),
-                      duration: const Duration(milliseconds: 240),
-                      builder: (context, v, _) => LinearProgressIndicator(
-                        value: v,
-                        minHeight: 4,
-                        backgroundColor: palette.hairline,
-                      ),
-                    ),
-                  ),
-                ),
                 Expanded(
                   child: PageView.builder(
                     controller: _pageController,
@@ -464,14 +451,19 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                       _recordPage(i, pages.length);
                     },
                     itemBuilder: (_, i) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                      padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
                       child: pages[i],
                     ),
                   ),
                 ),
                 if (!isLast)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: palette.hairline, width: 0.8),
+                      ),
+                    ),
                     child: Row(
                       children: [
                         if (safeIndex > 0) ...[
@@ -499,8 +491,8 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
   }
 }
 
-class _OverviewCard extends StatelessWidget {
-  const _OverviewCard({required this.unit});
+class _OverviewPage extends StatelessWidget {
+  const _OverviewPage({required this.unit});
 
   final LessonUnit unit;
 
@@ -508,86 +500,80 @@ class _OverviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '這一課要學什麼？',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: scheme.primary,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '這一課要學什麼？',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
+            color: scheme.primary,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          unit.titleJp,
+          style: KotonohaTheme.jpTextStyle(
+            context,
+            fontSize: 34,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          unit.coreQuestionZh,
+          style: TextStyle(fontSize: 16, height: 1.65, color: scheme.onSurface),
+        ),
+        const SizedBox(height: 24),
+        Divider(color: palette.hairline),
+        const SizedBox(height: 20),
+        Text(
+          unit.skeleton.summaryZh,
+          style: TextStyle(
+            fontSize: 14.5,
+            height: 1.7,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        if (unit.skeleton.formulas.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.only(left: 14),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: palette.komorebi, width: 2.5),
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              unit.titleJp,
-              style: KotonohaTheme.jpTextStyle(
-                context,
-                fontSize: 28,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              unit.coreQuestionZh,
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.6,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: palette.hairline),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    unit.skeleton.summaryZh,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.6,
-                      color: scheme.onSurface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final f in unit.skeleton.formulas)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      f,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                        height: 1.45,
+                      ),
                     ),
                   ),
-                  if (unit.skeleton.formulas.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    for (final f in unit.skeleton.formulas)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 5),
-                        child: Text(
-                          '• $f',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: scheme.onSurfaceVariant,
-                            height: 1.45,
-                          ),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        ],
+      ],
     );
   }
 }
 
-class _GrammarPointCard extends StatelessWidget {
-  const _GrammarPointCard({
+class _GrammarPointPage extends StatefulWidget {
+  const _GrammarPointPage({
     required this.point,
     required this.speed,
     required this.isSpeaking,
@@ -602,138 +588,149 @@ class _GrammarPointCard extends StatelessWidget {
   final VoidCallback onToggleSpeed;
 
   @override
+  State<_GrammarPointPage> createState() => _GrammarPointPageState();
+}
+
+class _GrammarPointPageState extends State<_GrammarPointPage> {
+  bool _notesExpanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final point = widget.point;
+    final hasExtra = point.nuanceZh.isNotEmpty || point.examples.length > 1;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: palette.particleTone,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              point.category.labelZh,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                color: palette.particleTone,
+              ),
+            ),
+            const Spacer(),
+            if (point.examples.isNotEmpty)
+              SpeakPillButton(
+                onPlay: () => widget.onSpeak(point.examples.first.jp),
+                speed: widget.speed,
+                onToggleSpeed: widget.onToggleSpeed,
+                isPlaying: widget.isSpeaking,
+                label: '聽例句',
+              ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Text(
+          point.pattern,
+          style: KotonohaTheme.jpTextStyle(
+            context,
+            fontSize: 28,
+            fontWeight: FontWeight.w600,
+            height: 1.3,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          point.meaningZh,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurfaceVariant,
+            height: 1.4,
+          ),
+        ),
+        // Example-first editorial callout: left ink bar, no heavy border box.
+        if (point.examples.isNotEmpty) ...[
+          const SizedBox(height: 22),
+          _EditorialExampleCallout(
+            example: point.examples.first,
+            accentColor: scheme.primary,
+            emphasized: true,
+            onSpeak: widget.onSpeak,
+          ),
+        ],
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            point.formula,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+        ),
+        if (point.tipZh.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: palette.warningTone, width: 2.5),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.particleSoft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    point.category.labelZh,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: palette.particleTone,
-                    ),
+                Text(
+                  '中文母語者容易搞混',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.warningTone,
                   ),
                 ),
-                const Spacer(),
-                if (point.examples.isNotEmpty)
-                  SpeakPillButton(
-                    onPlay: () => onSpeak(point.examples.first.jp),
-                    speed: speed,
-                    onToggleSpeed: onToggleSpeed,
-                    isPlaying: isSpeaking,
-                    label: '聽例句',
+                const SizedBox(height: 4),
+                Text(
+                  point.tipZh,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.6,
+                    color: scheme.onSurface,
                   ),
+                ),
               ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              point.pattern,
-              style: KotonohaTheme.jpTextStyle(
-                context,
-                fontSize: 25,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              point.meaningZh,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-                height: 1.4,
-              ),
-            ),
-            // Example-first layout: hear & see one live Japanese sentence before formulas.
-            if (point.examples.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              _ExampleTile(
-                example: point.examples.first,
-                isPrimary: true,
-                onSpeak: onSpeak,
-              ),
-            ],
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: palette.hairline),
-              ),
-              child: Text(
-                point.formula,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            if (point.tipZh.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: palette.warningSoft.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: palette.warningTone.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.tips_and_updates_outlined,
-                      size: 18,
-                      color: palette.warningTone,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        point.tipZh,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.5,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (point.nuanceZh.isNotEmpty || point.examples.length > 1) ...[
-              const SizedBox(height: 10),
-              Theme(
-                data: Theme.of(context)
-                    .copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: const EdgeInsets.only(top: 4),
-                  title: Text(
+          ),
+        ],
+        if (hasExtra) ...[
+          const SizedBox(height: 22),
+          Divider(color: palette.hairline),
+          InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _notesExpanded = !_notesExpanded);
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Text(
                     '展開語感解說與更多例句',
                     style: TextStyle(
                       fontSize: 13.5,
@@ -741,115 +738,139 @@ class _GrammarPointCard extends StatelessWidget {
                       color: scheme.primary,
                     ),
                   ),
-                  children: [
-                    if (point.nuanceZh.isNotEmpty) ...[
-                      Text(
-                        point.nuanceZh,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.65,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    for (final ex in point.examples.skip(1))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _ExampleTile(
-                          example: ex,
-                          isPrimary: false,
-                          onSpeak: onSpeak,
-                        ),
-                      ),
-                  ],
-                ),
+                  const Spacer(),
+                  Icon(
+                    _notesExpanded ? Icons.remove_rounded : Icons.add_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                ],
               ),
-            ],
-          ],
-        ),
-      ),
+            ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (point.nuanceZh.isNotEmpty) ...[
+                    Text(
+                      point.nuanceZh,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.7,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  for (final ex in point.examples.skip(1))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _EditorialExampleCallout(
+                        example: ex,
+                        accentColor: palette.hairline,
+                        emphasized: false,
+                        onSpeak: widget.onSpeak,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            crossFadeState: _notesExpanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+          ),
+        ],
+      ],
     );
   }
 }
 
-class _ExampleTile extends StatelessWidget {
-  const _ExampleTile({
+class _EditorialExampleCallout extends StatelessWidget {
+  const _EditorialExampleCallout({
     required this.example,
-    required this.isPrimary,
+    required this.accentColor,
+    required this.emphasized,
     required this.onSpeak,
   });
 
   final SkeletonExample example;
-  final bool isPrimary;
+  final Color accentColor;
+  final bool emphasized;
   final ValueChanged<String> onSpeak;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final palette = KotonohaPalette.of(context);
-    return Material(
-      color: isPrimary
-          ? scheme.primaryContainer.withValues(alpha: 0.25)
-          : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: () => onSpeak(example.jp),
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isPrimary
-                  ? scheme.primary.withValues(alpha: 0.35)
-                  : palette.hairline,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Material(
+        color: emphasized ? scheme.surfaceContainer : Colors.transparent,
+        child: InkWell(
+          onTap: () => onSpeak(example.jp),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(
+              14,
+              emphasized ? 16 : 6,
+              12,
+              emphasized ? 16 : 6,
             ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FuriganaText(example.jp, fontSize: isPrimary ? 21 : 18),
-                    const SizedBox(height: 6),
-                    Text(
-                      example.zh,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: isPrimary
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    if (example.noteZh.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: accentColor, width: emphasized ? 3 : 2),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FuriganaText(example.jp, fontSize: emphasized ? 22 : 19),
+                      const SizedBox(height: 6),
                       Text(
-                        example.noteZh,
+                        example.zh,
                         style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                          height: 1.4,
+                          fontSize: 14.5,
+                          fontWeight: emphasized
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: scheme.onSurface,
                         ),
                       ),
+                      if (example.noteZh.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          example.noteZh,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Icon(
-                  Icons.volume_up_rounded,
-                  size: 18,
-                  color: scheme.primary,
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Icon(
+                    Icons.volume_up_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -857,8 +878,8 @@ class _ExampleTile extends StatelessWidget {
   }
 }
 
-class _ExamplesCard extends StatelessWidget {
-  const _ExamplesCard({
+class _ExamplesPage extends StatelessWidget {
+  const _ExamplesPage({
     required this.examples,
     required this.speed,
     required this.isSpeaking,
@@ -885,7 +906,7 @@ class _ExamplesCard extends StatelessWidget {
               child: Text(
                 '例句跟讀',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
@@ -902,69 +923,68 @@ class _ExamplesCard extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
-          '點擊任一句子即可反覆聽發音',
-          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          '點任一句朗讀，聽完試著跟著覆誦一次',
+          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 12),
-        for (final ex in examples)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-              child: InkWell(
-                onTap: () => onSpeak(ex.jp),
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      FuriganaText(ex.jp, fontSize: 21),
-                      const SizedBox(height: 8),
-                      Text(
-                        ex.zh,
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: scheme.onSurface,
-                          height: 1.4,
-                        ),
-                      ),
-                      if (ex.noteZh.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        for (var i = 0; i < examples.length; i++) ...[
+          if (i > 0) Divider(color: palette.hairline),
+          InkWell(
+            onTap: () => onSpeak(examples[i].jp),
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FuriganaText(examples[i].jp, fontSize: 22),
                         const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                        Text(
+                          examples[i].zh,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w500,
+                            color: scheme.onSurface,
                           ),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: palette.hairline),
-                          ),
-                          child: Text(
-                            ex.noteZh,
+                        ),
+                        if (examples[i].noteZh.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            examples[i].noteZh,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 12.5,
                               color: scheme.onSurfaceVariant,
-                              height: 1.45,
+                              height: 1.5,
                             ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.volume_up_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                ],
               ),
             ),
           ),
+        ],
       ],
     );
   }
 }
 
-class _PitfallsCard extends StatelessWidget {
-  const _PitfallsCard({required this.pitfalls});
+class _PitfallsPage extends StatelessWidget {
+  const _PitfallsPage({required this.pitfalls});
 
   final List<PitfallNote> pitfalls;
 
@@ -978,89 +998,86 @@ class _PitfallsCard extends StatelessWidget {
         Text(
           '中文母語者最常踩的坑',
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 18,
             fontWeight: FontWeight.w700,
             color: scheme.onSurface,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Text(
-          '常見誤用與自然說法對照。',
+          '常見誤用與自然日語對照',
           style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 14),
-        for (final pit in pitfalls)
+        const SizedBox(height: 18),
+        for (var i = 0; i < pitfalls.length; i++) ...[
+          if (i > 0) Divider(color: palette.hairline),
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '✗ ',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: palette.errorTone,
-                          ),
-                        ),
-                        Expanded(
-                          child: FuriganaText(
-                            pit.wrong,
-                            fontSize: 17,
-                            color: palette.errorTone,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '✓ ',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: palette.successTone,
-                          ),
-                        ),
-                        Expanded(
-                          child: FuriganaText(
-                            pit.right,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: palette.successTone,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
                     Text(
-                      pit.reasonZh,
+                      '✗ ',
                       style: TextStyle(
-                        fontSize: 13,
-                        height: 1.55,
-                        color: scheme.onSurfaceVariant,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: palette.errorTone,
+                      ),
+                    ),
+                    Expanded(
+                      child: FuriganaText(
+                        pitfalls[i].wrong,
+                        fontSize: 18,
+                        color: palette.errorTone,
                       ),
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '✓ ',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: palette.successTone,
+                      ),
+                    ),
+                    Expanded(
+                      child: FuriganaText(
+                        pitfalls[i].right,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: palette.successTone,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  pitfalls[i].reasonZh,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.6,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
+        ],
       ],
     );
   }
 }
 
-class _FinishLearnCard extends StatelessWidget {
-  const _FinishLearnCard({
+class _FinishLearnPage extends StatelessWidget {
+  const _FinishLearnPage({
     required this.unit,
     required this.status,
     required this.onMarkStudying,
@@ -1080,72 +1097,70 @@ class _FinishLearnCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: palette.komorebiSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.auto_stories_rounded,
-                  color: palette.komorebi,
-                  size: 28,
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: palette.komorebiSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.auto_stories_rounded,
+                color: palette.komorebi,
+                size: 26,
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              '${unit.code} 預習完成',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            '${unit.code} 預習完成',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
             ),
-            const SizedBox(height: 8),
-            Text(
-              '要順手做 5 題暖身，或先回首頁？',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.55,
-                color: scheme.onSurfaceVariant,
-              ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '趁記憶還溫熱，順手做 5 題暖身，或先回首頁休息。',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.55,
+              color: scheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: () {
-                if (status == UnitStatus.unstudied) onMarkStudying();
-                onStartWarmup();
-              },
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('5 題暖身練習'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: onOpenNotebook,
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: const Text('開啟 NotebookLM 講義'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () {
-                if (status == UnitStatus.unstudied) onMarkStudying();
-                onDone();
-              },
-              child: const Text('標記學習中並返回'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 30),
+          FilledButton.icon(
+            onPressed: () {
+              if (status == UnitStatus.unstudied) onMarkStudying();
+              onStartWarmup();
+            },
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('5 題暖身練習'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onOpenNotebook,
+            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+            label: const Text('開啟 NotebookLM 講義'),
+          ),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: () {
+              if (status == UnitStatus.unstudied) onMarkStudying();
+              onDone();
+            },
+            child: const Text('標記學習中並返回'),
+          ),
+        ],
       ),
     );
   }

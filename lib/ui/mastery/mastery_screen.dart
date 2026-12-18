@@ -18,8 +18,8 @@ import 'package:kotonoha/ui/widgets/washi_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Mastery (弱點診斷) tab: J1–J4 coverage, category radar, conjugation matrix,
-/// mistake notebook, and settings/backup entry.
+/// Editorial progress ledger: J1–J4 coverage, five grammar axes, conjugation
+/// accuracy, root-cause pitfall notes, and calm mistake notebook.
 class MasteryScreen extends StatefulWidget {
   const MasteryScreen({super.key, this.clock});
 
@@ -63,398 +63,304 @@ class _MasteryScreenState extends State<MasteryScreen> {
 
         return EditorialColumn(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 36),
             children: [
               Row(
                 children: [
                   Text(
                     '學習進度',
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 21,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: 0.4,
                       color: scheme.onSurface,
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
-                    tooltip: '設定與備份',
-                    onPressed: () =>
-                        unawaited(SettingsSheet.show(context, masteryVm: _vm)),
-                    icon: const Icon(Icons.tune_rounded),
+                  Tooltip(
+                    message: '設定與備份',
+                    child: TextButton.icon(
+                      onPressed: () => unawaited(
+                        SettingsSheet.show(context, masteryVm: _vm),
+                      ),
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: const Text('設定'),
+                    ),
                   ),
                 ],
               ),
+              const SizedBox(height: 16),
+              const _SectionHeader('J1–J4 課程覆蓋'),
               const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'J1–J4 課程覆蓋進度',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      for (final cov in diag.bookCoverages)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    '${cov.book.order} · ${cov.book.levelTag}',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.primary,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    '已納入 ${cov.studyingUnits + cov.completedUnits}/${cov.totalUnits} 課 · 熟練文法 ${cov.masteredGrammarPoints}/${cov.totalGrammarPoints}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: cov.activeRatio,
-                                  minHeight: 6,
-                                  backgroundColor: palette.hairline,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '五大文法面向正確率',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final cat in GrammarCategory.values)
-                            _CategoryPill(
-                              label: cat.labelZh,
-                              accuracy: diag.categoryAccuracy[cat],
-                              palette: palette,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
+              for (final cov in diag.bookCoverages)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           Text(
-                            '活用形態弱點矩陣',
+                            '${cov.book.order} · ${cov.book.levelTag}',
                             style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                              color: scheme.primary,
                             ),
                           ),
                           const Spacer(),
-                          TextButton(
-                            onPressed: () =>
-                                unawaited(SprintSetupSheet.show(context)),
-                            child: const Text('去衝刺'),
+                          Text(
+                            '已納入 ${cov.studyingUnits + cov.completedUnits}/${cov.totalUnits} 課 · 熟練 ${cov.masteredGrammarPoints}/${cov.totalGrammarPoints}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
-                      if (diag.conjugationCells.isEmpty)
-                        Text(
-                          '完成幾輪「活用衝刺」後，這裡會自動列出各詞類 × 形態的正確率。',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        )
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final cell in diag.conjugationCells.take(12))
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: cell.accuracy < 0.75
-                                      ? palette.errorSoft
-                                      : palette.successSoft,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '${cell.wordClass.shortLabelZh}·${cell.form.shortLabelZh} ${(cell.accuracy * 100).round()}%',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: cell.accuracy < 0.75
-                                        ? palette.errorTone
-                                        : palette.successTone,
-                                  ),
-                                ),
-                              ),
-                          ],
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: cov.activeRatio,
+                          minHeight: 3.5,
+                          backgroundColor: palette.hairline,
                         ),
+                      ),
                     ],
                   ),
                 ),
+              const SizedBox(height: 12),
+              Divider(color: palette.hairline),
+              const SizedBox(height: 18),
+              const _SectionHeader('五大文法面向'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final cat in GrammarCategory.values)
+                    _CategoryPill(
+                      label: cat.labelZh,
+                      accuracy: diag.categoryAccuracy[cat],
+                      palette: palette,
+                    ),
+                ],
               ),
+              const SizedBox(height: 22),
+              Divider(color: palette.hairline),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const _SectionHeader('活用形態分布'),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => unawaited(SprintSetupSheet.show(context)),
+                    child: const Text('去衝刺 →'),
+                  ),
+                ],
+              ),
+              if (diag.conjugationCells.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Text(
+                    '完成幾輪「動詞活用」後，這裡會列出各詞類 × 形態的熟悉度。',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final cell in diag.conjugationCells.take(12))
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cell.accuracy < 0.75
+                              ? palette.errorSoft
+                              : palette.successSoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${cell.wordClass.shortLabelZh}·${cell.form.shortLabelZh} ${(cell.accuracy * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: cell.accuracy < 0.75
+                                ? palette.errorTone
+                                : palette.successTone,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               if (diag.pitfallStats.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
+                const SizedBox(height: 22),
+                Divider(color: palette.hairline),
+                const SizedBox(height: 18),
+                const _SectionHeader('常錯原因筆記'),
+                const SizedBox(height: 8),
+                for (final p in diag.pitfallStats.take(5))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Text(
+                      '×${p.missCount}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: palette.warningTone,
+                      ),
+                    ),
+                    title: Text(
+                      p.labelZh,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    trailing: TextButton(
+                      onPressed: () {
+                        final plan = _vm.buildPitfallSession(p);
+                        if (plan.items.isNotEmpty) {
+                          unawaited(
+                            Navigator.of(context).push(DrillScreen.route(plan)),
+                          );
+                        }
+                      },
+                      child: const Text('練 3 題'),
+                    ),
+                  ),
+              ],
+              if (diag.weakPoints.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Divider(color: palette.hairline),
+                const SizedBox(height: 18),
+                const _SectionHeader('值得再看一次的文法'),
+                const SizedBox(height: 8),
+                for (final wp in diag.weakPoints)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      '${wp.unit.code} · ${wp.point.pattern}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${wp.point.meaningZh}（正確率 ${(wp.accuracy * 100).round()}%）',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: TextButton(
+                      onPressed: () {
+                        final plan = _vm.buildWeakGrammarSession(wp.point);
+                        if (plan.items.isNotEmpty) {
+                          unawaited(
+                            Navigator.of(context).push(DrillScreen.route(plan)),
+                          );
+                        }
+                      },
+                      child: const Text('練習'),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: 18),
+              Divider(color: palette.hairline),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _SectionHeader('猶豫筆記（${mistakes.length}）'),
+                  const Spacer(),
+                  if (mistakes.isNotEmpty)
+                    TextButton(
+                      onPressed: () {
+                        final plan = _vm.buildMistakeSession();
+                        if (plan.items.isNotEmpty) {
+                          unawaited(
+                            Navigator.of(context).push(DrillScreen.route(plan)),
+                          );
+                        }
+                      },
+                      child: const Text('一鍵溫習 →'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (mistakes.isEmpty)
+                Text(
+                  '目前沒有待溫習的句子。練習中猶豫或答錯的句子會收在這裡，重新答對後自動移出。',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: scheme.onSurfaceVariant,
+                    height: 1.5,
+                  ),
+                )
+              else
+                for (var i = 0; i < mistakes.take(8).length; i++) ...[
+                  if (i > 0) Divider(color: palette.hairline),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '台灣學習者常錯原因診斷',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
+                          mistakes[i].ttsText,
+                          style: KotonohaTheme.jpTextStyle(
+                            context,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            height: 1.35,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '系統追蹤你答錯的陷阱標籤，答對後會自動消退。',
+                          mistakes[i].explanationZh,
                           style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        for (final p in diag.pitfallStats.take(5))
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            leading: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: palette.errorSoft,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '${p.missCount}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.errorTone,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              p.labelZh,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            trailing: TextButton(
-                              onPressed: () {
-                                final plan = _vm.buildPitfallSession(p);
-                                if (plan.items.isNotEmpty) {
-                                  unawaited(
-                                    Navigator.of(context)
-                                        .push(DrillScreen.route(plan)),
-                                  );
-                                }
-                              },
-                              child: const Text('練 3 題'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              if (diag.weakPoints.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '最常失分文法點',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        for (final wp in diag.weakPoints)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            dense: true,
-                            title: Text(
-                              '${wp.unit.code} · ${wp.point.pattern}',
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${wp.point.meaningZh}（正確率 ${(wp.accuracy * 100).round()}%）',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(
-                                Icons.play_circle_outline_rounded,
-                              ),
-                              onPressed: () {
-                                final plan = _vm.buildWeakGrammarSession(
-                                  wp.point,
-                                );
-                                if (plan.items.isNotEmpty) {
-                                  unawaited(
-                                    Navigator.of(context)
-                                        .push(DrillScreen.route(plan)),
-                                  );
-                                }
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            '錯題本（${mistakes.length}）',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (mistakes.isNotEmpty)
-                            FilledButton.tonal(
-                              onPressed: () {
-                                final plan = _vm.buildMistakeSession();
-                                if (plan.items.isNotEmpty) {
-                                  unawaited(
-                                    Navigator.of(context)
-                                        .push(DrillScreen.route(plan)),
-                                  );
-                                }
-                              },
-                              child: const Text('一鍵重練'),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      if (mistakes.isEmpty)
-                        Text(
-                          '目前沒有待清空的錯題。刷題時答錯的句子會自動收錄於此，直到你重新答對為止。',
-                          style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
                             height: 1.45,
                           ),
-                        )
-                      else
-                        for (final item in mistakes.take(8))
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: scheme.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: palette.hairline),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item.ttsText,
-                                    style: KotonohaTheme.jpTextStyle(
-                                      context,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.3,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    item.explanationZh,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
     );
   }
 }
@@ -482,13 +388,13 @@ class _CategoryPill extends StatelessWidget {
         : (acc >= 0.8 ? palette.successTone : palette.warningTone);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
-        acc == null ? '$label · 尚無資料' : '$label · ${(acc * 100).round()}%',
+        acc == null ? '$label · —' : '$label · ${(acc * 100).round()}%',
         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
       ),
     );

@@ -158,35 +158,35 @@ class WeeklyRhythmStrip extends StatelessWidget {
 
     return Semantics(
       label: '過去 7 天有 $activeCount 天打開練習',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: palette.hairline),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < activeDays.length; i++)
-              Padding(
-                padding: EdgeInsets.only(
-                  right: i == activeDays.length - 1 ? 0 : 4,
-                ),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 240),
-                  width: i == activeDays.length - 1 ? 8 : 6,
-                  height: i == activeDays.length - 1 ? 8 : 6,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < activeDays.length; i++)
+            Padding(
+              padding: EdgeInsets.only(
+                right: i == activeDays.length - 1 ? 0 : 5,
+              ),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                width: i == activeDays.length - 1 ? 7.5 : 5.5,
+                height: i == activeDays.length - 1 ? 7.5 : 5.5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: activeDays[i]
+                      ? (i == activeDays.length - 1
+                            ? palette.komorebi
+                            : scheme.primary)
+                      : Colors.transparent,
+                  border: Border.all(
                     color: activeDays[i]
-                        ? scheme.primary
-                        : palette.hairline.withValues(alpha: 0.9),
+                        ? Colors.transparent
+                        : palette.hairline,
+                    width: 1.2,
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

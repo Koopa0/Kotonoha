@@ -1,15 +1,14 @@
 // Copyright (c) 2026 Koopa
 // SPDX-License-Identifier: MIT
 
-import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/ui/course/course_screen.dart';
 import 'package:kotonoha/ui/mastery/mastery_screen.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
 import 'package:kotonoha/ui/today/today_screen.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
-/// Root 3-tab MD3 NavigationBar shell preserving each tab's scroll state.
+/// Root 3-tab NavigationBar shell preserving each tab's scroll state without
+/// guilt-inducing notification badges.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.clock});
 
@@ -30,9 +29,6 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final palette = KotonohaPalette.of(context);
-    final unresolvedMistakes = context.select<StudyProgressRepository, int>(
-      (repo) => repo.progress.unresolvedMistakes.length,
-    );
 
     return Scaffold(
       body: SafeArea(
@@ -51,33 +47,25 @@ class _AppShellState extends State<AppShell> {
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.hairline)),
+          border: Border(top: BorderSide(color: palette.hairline, width: 0.8)),
         ),
         child: NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: _selectTab,
-          destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.today_outlined),
-              selectedIcon: Icon(Icons.today_rounded),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.wb_sunny_outlined),
+              selectedIcon: Icon(Icons.wb_sunny_rounded),
               label: '今日',
             ),
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.menu_book_outlined),
               selectedIcon: Icon(Icons.menu_book_rounded),
               label: '課程',
             ),
             NavigationDestination(
-              icon: Badge.count(
-                count: unresolvedMistakes,
-                isLabelVisible: unresolvedMistakes > 0,
-                child: const Icon(Icons.insights_outlined),
-              ),
-              selectedIcon: Badge.count(
-                count: unresolvedMistakes,
-                isLabelVisible: unresolvedMistakes > 0,
-                child: const Icon(Icons.insights_rounded),
-              ),
+              icon: Icon(Icons.auto_graph_outlined),
+              selectedIcon: Icon(Icons.auto_graph_rounded),
               label: '進度',
             ),
           ],
