@@ -17,16 +17,18 @@ class WashiBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = KotonohaPalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glowColor = Color.lerp(
+      palette.paper,
+      palette.komorebiSoft,
+      isDark ? 0.28 : 0.78,
+    )!;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: palette.paper,
         gradient: RadialGradient(
           center: const Alignment(0.85, -0.88),
-          radius: 1.35,
-          colors: [
-            palette.komorebiSoft.withValues(alpha: isDark ? 0.12 : 0.36),
-            palette.paper,
-          ],
+          radius: 1.25,
+          colors: [glowColor, palette.paper],
         ),
       ),
       child: Stack(

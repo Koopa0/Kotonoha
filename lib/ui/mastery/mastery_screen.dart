@@ -77,11 +77,15 @@ class _MasteryScreenState extends State<MasteryScreen> {
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
-                    tooltip: '設定與備份',
-                    onPressed: () =>
-                        unawaited(SettingsSheet.show(context, masteryVm: _vm)),
-                    icon: const Icon(Icons.tune_rounded, size: 20),
+                  Tooltip(
+                    message: '設定與備份',
+                    child: TextButton.icon(
+                      onPressed: () => unawaited(
+                        SettingsSheet.show(context, masteryVm: _vm),
+                      ),
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: const Text('設定'),
+                    ),
                   ),
                 ],
               ),

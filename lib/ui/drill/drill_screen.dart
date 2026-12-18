@@ -110,136 +110,157 @@ class _DrillScreenState extends State<DrillScreen> {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     final curriculum = context.read<CurriculumRepository>();
-    final maxDockHeight = MediaQuery.sizeOf(context).height * 0.56;
 
     return WashiBackdrop(
       child: Scaffold(
         body: SafeArea(
-          child: ListenableBuilder(
-            listenable: _vm,
-            builder: (context, _) {
-              final item = _vm.currentItem;
-              if (item == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final unit = curriculum.unitById(item.unitId);
-              final furiVisibility = _effectiveFurigana(_vm.revealed);
+          child: LayoutBuilder(
+            builder: (context, outerConstraints) {
+              final maxDockHeight = (outerConstraints.maxHeight * 0.56).clamp(
+                0.0,
+                outerConstraints.maxHeight,
+              );
+              return ListenableBuilder(
+                listenable: _vm,
+                builder: (context, _) {
+                  final item = _vm.currentItem;
+                  if (item == null) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final unit = curriculum.unitById(item.unitId);
+                  final furiVisibility = _effectiveFurigana(_vm.revealed);
 
-              return Column(
-                children: [
-                  _TopBar(
-                    unitCode: unit?.code ?? '',
-                    kindLabel: item.kind.labelZh,
-                    isRequeued: _vm.isRequeuedTurn,
-                    index: _vm.currentIndex + 1,
-                    total: _vm.totalQueueLength,
-                    progress: _vm.progressFraction,
-                    furiganaMode: _vm.furiganaMode,
-                    quietMode: _vm.quietMode,
-                    showTypingToggle: item is ConjugationDrill,
-                    typingMode: _vm.typingMode,
-                    onClose: () => Navigator.of(context).pop(),
-                    onCycleFurigana: _vm.cycleFuriganaMode,
-                    onToggleQuietMode: () => unawaited(_vm.toggleQuietMode()),
-                    onToggleTyping: _vm.toggleTypingMode,
-                  ),
-                  // Upper editorial prompt stage: breathes centered on the paper.
-                  Expanded(
-                    child: EditorialColumn(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return SingleChildScrollView(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 16,
-                            ),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: constraints.maxHeight - 32,
-                              ),
-                              child: Center(
-                                child: AnimatedSwitcher(
-                                  duration:
-                                      MediaQuery.disableAnimationsOf(context)
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 220),
-                                  transitionBuilder: (child, anim) =>
-                                      FadeTransition(
-                                        opacity: anim,
-                                        child: SlideTransition(
-                                          position:
-                                              Tween<Offset>(
-                                                begin: const Offset(0.03, 0),
-                                                end: Offset.zero,
-                                              ).animate(
-                                                CurvedAnimation(
-                                                  parent: anim,
-                                                  curve: Curves.easeOutCubic,
-                                                ),
-                                              ),
-                                          child: child,
+                  return Column(
+                    children: [
+                      _TopBar(
+                        unitCode: unit?.code ?? '',
+                        kindLabel: item.kind.labelZh,
+                        isRequeued: _vm.isRequeuedTurn,
+                        index: _vm.currentIndex + 1,
+                        total: _vm.totalQueueLength,
+                        progress: _vm.progressFraction,
+                        furiganaMode: _vm.furiganaMode,
+                        quietMode: _vm.quietMode,
+                        showTypingToggle: item is ConjugationDrill,
+                        typingMode: _vm.typingMode,
+                        onClose: () => Navigator.of(context).pop(),
+                        onCycleFurigana: _vm.cycleFuriganaMode,
+                        onToggleQuietMode: () =>
+                            unawaited(_vm.toggleQuietMode()),
+                        onToggleTyping: _vm.toggleTypingMode,
+                      ),
+                      // Upper editorial prompt stage: breathes centered on the paper.
+                      Expanded(
+                        child: EditorialColumn(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              return SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                  vertical: 16,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: (constraints.maxHeight - 32)
+                                        .clamp(0.0, double.infinity),
+                                  ),
+                                  child: Center(
+                                    child: AnimatedSwitcher(
+                                      duration:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 220),
+                                      transitionBuilder: (child, anim) =>
+                                          FadeTransition(
+                                            opacity: anim,
+                                            child: SlideTransition(
+                                              position:
+                                                  Tween<Offset>(
+                                                    begin: const Offset(
+                                                      0.03,
+                                                      0,
+                                                    ),
+                                                    end: Offset.zero,
+                                                  ).animate(
+                                                    CurvedAnimation(
+                                                      parent: anim,
+                                                      curve:
+                                                          Curves.easeOutCubic,
+                                                    ),
+                                                  ),
+                                              child: child,
+                                            ),
+                                          ),
+                                      child: ShakeOnTrigger(
+                                        key: ValueKey(
+                                          '${item.id}-${_vm.currentIndex}',
+                                        ),
+                                        trigger:
+                                            _vm.revealed && !_vm.currentCorrect,
+                                        child: _buildPromptStage(
+                                          context: context,
+                                          item: item,
+                                          furiganaVisibility: furiVisibility,
+                                          scheme: scheme,
+                                          palette: palette,
                                         ),
                                       ),
-                                  child: ShakeOnTrigger(
-                                    key: ValueKey(
-                                      '${item.id}-${_vm.currentIndex}',
-                                    ),
-                                    trigger:
-                                        _vm.revealed && !_vm.currentCorrect,
-                                    child: _buildPromptStage(
-                                      context: context,
-                                      item: item,
-                                      furiganaVisibility: furiVisibility,
-                                      scheme: scheme,
-                                      palette: palette,
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          );
-                        },
+                              );
+                            },
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  // Lower thumb-zone dock: tactile answer deck or editorial feedback.
-                  EditorialColumn(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: maxDockHeight),
-                      child: _vm.revealed
-                          ? _FeedbackDock(
-                              item: item,
-                              correct: _vm.currentCorrect,
-                              isRequeuedTurn: _vm.isRequeuedTurn,
-                              matchedAlternativeOrder:
-                                  _vm.matchedAlternativeOrder,
-                              countedForMastery:
-                                  _vm.lastOutcomeCountedForMastery,
-                              dualSlot1Correct: _vm.dualSlot1Correct,
-                              dualSlot2Correct: _vm.dualSlot2Correct,
-                              furiganaVisibility: furiVisibility,
-                              speechSpeed: _vm.speechSpeed,
-                              isSpeaking: _vm.isSpeaking,
-                              isLastItem:
-                                  _vm.currentIndex + 1 >= _vm.totalQueueLength,
-                              onSpeak: () => unawaited(_vm.speakCurrent()),
-                              onToggleSpeed: () =>
-                                  unawaited(_vm.toggleSpeechSpeed()),
-                              onNext: _handleNext,
-                            )
-                          : SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                              child: _buildAnswerDock(
-                                context: context,
-                                item: item,
-                                furiganaVisibility: furiVisibility,
-                                scheme: scheme,
-                                palette: palette,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
+                      // Lower thumb-zone dock: tactile answer deck or editorial feedback.
+                      EditorialColumn(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: maxDockHeight),
+                          child: _vm.revealed
+                              ? _FeedbackDock(
+                                  item: item,
+                                  correct: _vm.currentCorrect,
+                                  isRequeuedTurn: _vm.isRequeuedTurn,
+                                  matchedAlternativeOrder:
+                                      _vm.matchedAlternativeOrder,
+                                  countedForMastery:
+                                      _vm.lastOutcomeCountedForMastery,
+                                  dualSlot1Correct: _vm.dualSlot1Correct,
+                                  dualSlot2Correct: _vm.dualSlot2Correct,
+                                  furiganaVisibility: furiVisibility,
+                                  speechSpeed: _vm.speechSpeed,
+                                  isSpeaking: _vm.isSpeaking,
+                                  isLastItem:
+                                      _vm.currentIndex + 1 >=
+                                      _vm.totalQueueLength,
+                                  onSpeak: () => unawaited(_vm.speakCurrent()),
+                                  onToggleSpeed: () =>
+                                      unawaited(_vm.toggleSpeechSpeed()),
+                                  onNext: _handleNext,
+                                )
+                              : SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    20,
+                                  ),
+                                  child: _buildAnswerDock(
+                                    context: context,
+                                    item: item,
+                                    furiganaVisibility: furiVisibility,
+                                    scheme: scheme,
+                                    palette: palette,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               );
             },
           ),

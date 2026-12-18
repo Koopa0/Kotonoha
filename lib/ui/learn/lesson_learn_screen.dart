@@ -808,68 +808,69 @@ class _EditorialExampleCallout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: emphasized ? scheme.surfaceContainer : Colors.transparent,
+    return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: () => onSpeak(example.jp),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.fromLTRB(
-            14,
-            emphasized ? 16 : 6,
-            12,
-            emphasized ? 16 : 6,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(color: accentColor, width: emphasized ? 3 : 2),
+      child: Material(
+        color: emphasized ? scheme.surfaceContainer : Colors.transparent,
+        child: InkWell(
+          onTap: () => onSpeak(example.jp),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(
+              14,
+              emphasized ? 16 : 6,
+              12,
+              emphasized ? 16 : 6,
             ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FuriganaText(example.jp, fontSize: emphasized ? 22 : 19),
-                    const SizedBox(height: 6),
-                    Text(
-                      example.zh,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: emphasized
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    if (example.noteZh.isNotEmpty) ...[
-                      const SizedBox(height: 4),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: accentColor, width: emphasized ? 3 : 2),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FuriganaText(example.jp, fontSize: emphasized ? 22 : 19),
+                      const SizedBox(height: 6),
                       Text(
-                        example.noteZh,
+                        example.zh,
                         style: TextStyle(
-                          fontSize: 12.5,
-                          color: scheme.onSurfaceVariant,
-                          height: 1.45,
+                          fontSize: 14.5,
+                          fontWeight: emphasized
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: scheme.onSurface,
                         ),
                       ),
+                      if (example.noteZh.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          example.noteZh,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Icon(
-                  Icons.volume_up_rounded,
-                  size: 18,
-                  color: scheme.primary,
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Icon(
+                    Icons.volume_up_rounded,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
