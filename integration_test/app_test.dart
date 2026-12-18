@@ -17,8 +17,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('預習學習卡'), findsOneWidget);
-    expect(find.text('5 題暖身'), findsOneWidget);
-    expect(find.textContaining('只練 3 題（1 分鐘）'), findsOneWidget);
+    expect(find.text('5 題暖身練習'), findsOneWidget);
     expect(find.text('輕鬆複習'), findsOneWidget);
     expect(find.text('動詞活用'), findsOneWidget);
   });
@@ -40,11 +39,11 @@ void main() {
 
     await tester.tap(find.byTooltip('離開學習'));
     await tester.pumpAndSettle();
-    expect(find.text('繼續學習卡'), findsOneWidget);
+    expect(find.text('繼續學習'), findsOneWidget);
 
-    await tester.tap(find.text('5 題暖身'));
+    await tester.tap(find.text('5 題暖身練習'));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 5'), findsOneWidget);
+    expect(find.textContaining('1 / 5'), findsOneWidget);
   });
 
   testWidgets(
@@ -66,6 +65,10 @@ void main() {
       expect(find.textContaining('食べる'), findsWidgets);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
+
+      await tester.tap(find.text('練習'));
+      await tester.pumpAndSettle();
+      expect(find.text('主動輸出訓練'), findsOneWidget);
 
       await tester.tap(find.text('進度'));
       await tester.pumpAndSettle();

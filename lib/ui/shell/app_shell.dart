@@ -3,25 +3,55 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
+import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/ui/course/course_screen.dart';
 import 'package:kotonoha/ui/mastery/mastery_screen.dart';
+import 'package:kotonoha/ui/mastery/settings_sheet.dart';
+import 'package:kotonoha/ui/navigation/kotonoha_location.dart';
+import 'package:kotonoha/ui/practice/practice_screen.dart';
+import 'package:kotonoha/ui/search/command_palette_dialog.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
 import 'package:kotonoha/ui/theme/kotonoha_theme.dart';
 import 'package:kotonoha/ui/today/today_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Root 3-tab adaptive shell preserving each tab's scroll state without
-/// guilt-inducing notification badges: bottom NavigationBar on compact screens
-/// and a tonal editorial sidebar NavigationRail on desktop/web (`>= 840px`).
+class _OpenSearchIntent extends Intent {
+  const _OpenSearchIntent();
+}
+
+class _OpenSettingsIntent extends Intent {
+  const _OpenSettingsIntent();
+}
+
+class _SelectTabIntent extends Intent {
+  const _SelectTabIntent(this.tab);
+  final AppTab tab;
+}
+
+/// Root 4-pillar adaptive shell (`今日 / 課程 / 練習 / 進度`) with URL-synced
+/// state, macOS native `PlatformMenuBar`, global `⌘K` / `⌘,` shortcuts, and
+/// state preservation across the 840px layout breakpoint.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.clock});
+  const AppShell({
+    super.key,
+    this.location = const KotonohaLocation.today(),
+    this.onSelectTab,
+    this.onSelectCourseUnit,
+    this.clock,
+  });
 
   static const double wideBreakpoint = 840;
   static const double extendedRailBreakpoint = 1040;
 
+  final KotonohaLocation location;
+  final ValueChanged<AppTab>? onSelectTab;
+  final ValueChanged<String?>? onSelectCourseUnit;
   final DateTime Function()? clock;
 
   @override
@@ -33,11 +63,60 @@ class _AppShellState extends State<AppShell> {
     'shell-tab-content',
   );
 
-  int _selectedIndex = 0;
+  late AppTab _fallbackTab;
+  String? _fallbackCourseUnitCode;
 
-  void _selectTab(int index) {
-    if (_selectedIndex == index) return;
-    setState(() => _selectedIndex = index);
+  @override
+  void initState() {
+    super.initState();
+    _fallbackTab = widget.location.tab;
+    _fallbackCourseUnitCode = widget.location.courseUnitCode;
+  }
+
+  AppTab get _currentTab =>
+      widget.onSelectTab != null ? widget.location.tab : _fallbackTab;
+
+  String? get _currentCourseUnitCode => widget.onSelectCourseUnit != null
+      ? widget.location.courseUnitCode
+      : _fallbackCourseUnitCode;
+
+  void _selectTab(AppTab tab) {
+    if (widget.onSelectTab != null) {
+      widget.onSelectTab!(tab);
+    } else if (_fallbackTab != tab) {
+      setState(() => _fallbackTab = tab);
+    }
+  }
+
+  void _selectCourseUnitCode(String? unitCode) {
+    if (widget.onSelectCourseUnit != null) {
+      widget.onSelectCourseUnit!(unitCode);
+    } else {
+      setState(() {
+        _fallbackTab = AppTab.course;
+        _fallbackCourseUnitCode = unitCode;
+      });
+    }
+  }
+
+  void _openUnitFromGlobalSearch(LessonUnit unit) {
+    // CourseScreen owns presenting the unit (embedded Master-Detail at >=960px
+    // or adaptive modal below 960px), keeping global search and URL reload
+    // routed through one single path.
+    _selectCourseUnitCode(unit.code);
+  }
+
+  void _openGlobalSearch() {
+    unawaited(
+      CommandPaletteDialog.show(
+        context,
+        onSelectUnit: _openUnitFromGlobalSearch,
+      ),
+    );
+  }
+
+  void _openGlobalSettings() {
+    unawaited(SettingsSheet.show(context));
   }
 
   @override
@@ -50,28 +129,53 @@ class _AppShellState extends State<AppShell> {
     final settingsRepo = context.watch<SettingsRepository>();
     final settings = settingsRepo.settings;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMacNative =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    final selectedIdx = _currentTab.index;
 
-    // Keep a single stable Scaffold > SafeArea > Row > Expanded > IndexedStack
-    // subtree across the 840px breakpoint so tab state and scroll positions
-    // survive window resizing without remounting.
-    return Scaffold(
+    final shortcutMap = <ShortcutActivator, Intent>{
+      const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+          const _OpenSearchIntent(),
+      const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+          const _OpenSearchIntent(),
+      const SingleActivator(LogicalKeyboardKey.comma, meta: true):
+          const _OpenSettingsIntent(),
+      const SingleActivator(LogicalKeyboardKey.comma, control: true):
+          const _OpenSettingsIntent(),
+      // Bind ⌘1–⌘4 on native macOS only so Web browsers keep native tab switch.
+      if (isMacNative) ...{
+        const SingleActivator(LogicalKeyboardKey.digit1, meta: true):
+            const _SelectTabIntent(AppTab.today),
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true):
+            const _SelectTabIntent(AppTab.course),
+        const SingleActivator(LogicalKeyboardKey.digit3, meta: true):
+            const _SelectTabIntent(AppTab.practice),
+        const SingleActivator(LogicalKeyboardKey.digit4, meta: true):
+            const _SelectTabIntent(AppTab.progress),
+      },
+    };
+
+    final scaffold = Scaffold(
       body: SafeArea(
         bottom: isWide,
         child: Row(
           children: [
             if (isWide) ...[
               NavigationRail(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: _selectTab,
+                selectedIndex: selectedIdx,
+                onDestinationSelected: (i) => _selectTab(AppTab.values[i]),
                 extended: extendedRail,
                 minWidth: 78,
-                minExtendedWidth: 212,
+                minExtendedWidth: 214,
                 backgroundColor: scheme.surfaceContainerLow,
                 indicatorColor: scheme.primaryContainer,
                 labelType: extendedRail
                     ? NavigationRailLabelType.none
                     : NavigationRailLabelType.all,
-                leading: _RailBrandHeader(extended: extendedRail),
+                leading: _RailBrandHeader(
+                  extended: extendedRail,
+                  onOpenSearch: _openGlobalSearch,
+                ),
                 trailing: Expanded(
                   child: Align(
                     alignment: Alignment.bottomCenter,
@@ -80,7 +184,7 @@ class _AppShellState extends State<AppShell> {
                         extendedRail ? 14 : 8,
                         0,
                         extendedRail ? 14 : 8,
-                        18,
+                        16,
                       ),
                       child: _RailUtilityFooter(
                         extended: extendedRail,
@@ -100,6 +204,7 @@ class _AppShellState extends State<AppShell> {
                             settings.copyWith(quietMode: !settings.quietMode),
                           ),
                         ),
+                        onOpenSettings: _openGlobalSettings,
                       ),
                     ),
                   ),
@@ -134,6 +239,11 @@ class _AppShellState extends State<AppShell> {
                     label: Text('課程'),
                   ),
                   NavigationRailDestination(
+                    icon: Icon(Icons.bolt_outlined),
+                    selectedIcon: Icon(Icons.bolt_rounded),
+                    label: Text('練習'),
+                  ),
+                  NavigationRailDestination(
                     icon: Icon(Icons.auto_graph_outlined),
                     selectedIcon: Icon(Icons.auto_graph_rounded),
                     label: Text('進度'),
@@ -149,14 +259,28 @@ class _AppShellState extends State<AppShell> {
             Expanded(
               key: _tabContentKey,
               child: IndexedStack(
-                index: _selectedIndex,
+                index: selectedIdx,
                 children: [
                   TodayScreen(
-                    onJumpToCourse: () => _selectTab(1),
+                    onJumpToCourse: () => _selectTab(AppTab.course),
+                    onJumpToPractice: () => _selectTab(AppTab.practice),
+                    onOpenSearch: _openGlobalSearch,
                     clock: widget.clock,
                   ),
-                  const CourseScreen(),
-                  MasteryScreen(clock: widget.clock),
+                  CourseScreen(
+                    selectedUnitCode: _currentCourseUnitCode,
+                    onSelectUnitCode: _selectCourseUnitCode,
+                    onOpenSearch: _openGlobalSearch,
+                  ),
+                  PracticeScreen(
+                    onOpenSearch: _openGlobalSearch,
+                    clock: widget.clock,
+                  ),
+                  MasteryScreen(
+                    onJumpToPractice: () => _selectTab(AppTab.practice),
+                    onOpenSearch: _openGlobalSearch,
+                    clock: widget.clock,
+                  ),
                 ],
               ),
             ),
@@ -172,8 +296,8 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
               child: NavigationBar(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: _selectTab,
+                selectedIndex: selectedIdx,
+                onDestinationSelected: (i) => _selectTab(AppTab.values[i]),
                 destinations: const [
                   NavigationDestination(
                     icon: Icon(Icons.wb_sunny_outlined),
@@ -186,6 +310,11 @@ class _AppShellState extends State<AppShell> {
                     label: '課程',
                   ),
                   NavigationDestination(
+                    icon: Icon(Icons.bolt_outlined),
+                    selectedIcon: Icon(Icons.bolt_rounded),
+                    label: '練習',
+                  ),
+                  NavigationDestination(
                     icon: Icon(Icons.auto_graph_outlined),
                     selectedIcon: Icon(Icons.auto_graph_rounded),
                     label: '進度',
@@ -193,6 +322,122 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
             ),
+    );
+
+    final withShortcuts = Shortcuts(
+      shortcuts: shortcutMap,
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _OpenSearchIntent: CallbackAction<_OpenSearchIntent>(
+            onInvoke: (_) {
+              _openGlobalSearch();
+              return null;
+            },
+          ),
+          _OpenSettingsIntent: CallbackAction<_OpenSettingsIntent>(
+            onInvoke: (_) {
+              _openGlobalSettings();
+              return null;
+            },
+          ),
+          _SelectTabIntent: CallbackAction<_SelectTabIntent>(
+            onInvoke: (intent) {
+              _selectTab(intent.tab);
+              return null;
+            },
+          ),
+        },
+        child: Focus(child: scaffold),
+      ),
+    );
+
+    if (!isMacNative) return withShortcuts;
+
+    return PlatformMenuBar(
+      menus: [
+        PlatformMenu(
+          label: 'Kotonoha',
+          menus: [
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.about,
+            ),
+            PlatformMenuItemGroup(
+              members: [
+                PlatformMenuItem(
+                  label: '偏好設定…',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.comma,
+                    meta: true,
+                  ),
+                  onSelected: _openGlobalSettings,
+                ),
+              ],
+            ),
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.hide,
+            ),
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.hideOtherApplications,
+            ),
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.showAllApplications,
+            ),
+            const PlatformProvidedMenuItem(
+              type: PlatformProvidedMenuItemType.quit,
+            ),
+          ],
+        ),
+        PlatformMenu(
+          label: '導覽',
+          menus: [
+            PlatformMenuItem(
+              label: '全域搜尋與動詞反查…',
+              shortcut: const SingleActivator(
+                LogicalKeyboardKey.keyK,
+                meta: true,
+              ),
+              onSelected: _openGlobalSearch,
+            ),
+            PlatformMenuItemGroup(
+              members: [
+                PlatformMenuItem(
+                  label: '今日',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.digit1,
+                    meta: true,
+                  ),
+                  onSelected: () => _selectTab(AppTab.today),
+                ),
+                PlatformMenuItem(
+                  label: '課程',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.digit2,
+                    meta: true,
+                  ),
+                  onSelected: () => _selectTab(AppTab.course),
+                ),
+                PlatformMenuItem(
+                  label: '練習',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.digit3,
+                    meta: true,
+                  ),
+                  onSelected: () => _selectTab(AppTab.practice),
+                ),
+                PlatformMenuItem(
+                  label: '進度',
+                  shortcut: const SingleActivator(
+                    LogicalKeyboardKey.digit4,
+                    meta: true,
+                  ),
+                  onSelected: () => _selectTab(AppTab.progress),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+      child: withShortcuts,
     );
   }
 }
@@ -204,6 +449,7 @@ class _RailUtilityFooter extends StatelessWidget {
     required this.quietMode,
     required this.onToggleTheme,
     required this.onToggleQuiet,
+    required this.onOpenSettings,
   });
 
   final bool extended;
@@ -211,6 +457,7 @@ class _RailUtilityFooter extends StatelessWidget {
   final bool quietMode;
   final VoidCallback onToggleTheme;
   final VoidCallback onToggleQuiet;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -239,17 +486,26 @@ class _RailUtilityFooter extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
+          IconButton(
+            tooltip: '偏好設定與備份（⌘,）',
+            onPressed: onOpenSettings,
+            icon: Icon(
+              Icons.settings_outlined,
+              size: 19,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
         ],
       );
     }
 
     return SizedBox(
-      width: 184,
+      width: 186,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Divider(color: palette.hairline, height: 20),
+          Divider(color: palette.hairline, height: 18),
           _SidebarActionRow(
             icon: quietMode
                 ? Icons.volume_off_rounded
@@ -258,12 +514,20 @@ class _RailUtilityFooter extends StatelessWidget {
             active: quietMode,
             onTap: onToggleQuiet,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           _SidebarActionRow(
             icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            label: isDark ? '切換淺色和紙' : '切換深色暖墨',
+            label: isDark ? '淺色和紙' : '深色暖墨',
             active: false,
             onTap: onToggleTheme,
+          ),
+          const SizedBox(height: 2),
+          _SidebarActionRow(
+            icon: Icons.settings_outlined,
+            label: '設定',
+            trailingHint: '⌘,',
+            active: false,
+            onTap: onOpenSettings,
           ),
         ],
       ),
@@ -277,12 +541,14 @@ class _SidebarActionRow extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    this.trailingHint,
   });
 
   final IconData icon;
   final String label;
   final bool active;
   final VoidCallback onTap;
+  final String? trailingHint;
 
   @override
   Widget build(BuildContext context) {
@@ -312,6 +578,14 @@ class _SidebarActionRow extends StatelessWidget {
                 ),
               ),
             ),
+            if (trailingHint != null)
+              Text(
+                trailingHint!,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+                ),
+              ),
           ],
         ),
       ),
@@ -320,9 +594,10 @@ class _SidebarActionRow extends StatelessWidget {
 }
 
 class _RailBrandHeader extends StatelessWidget {
-  const _RailBrandHeader({required this.extended});
+  const _RailBrandHeader({required this.extended, required this.onOpenSearch});
 
   final bool extended;
+  final VoidCallback onOpenSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -330,86 +605,144 @@ class _RailBrandHeader extends StatelessWidget {
     final palette = KotonohaPalette.of(context);
     if (!extended) {
       return Padding(
-        padding: const EdgeInsets.only(top: 16, bottom: 20),
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '言',
-            style: KotonohaTheme.jpTextStyle(
-              context,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: scheme.primary,
+        padding: const EdgeInsets.only(top: 14, bottom: 16),
+        child: Column(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '言',
+                style: KotonohaTheme.jpTextStyle(
+                  context,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
+                ),
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+            IconButton(
+              tooltip: '搜尋課程・文法・變形（⌘K）',
+              onPressed: onOpenSearch,
+              icon: const Icon(Icons.search_rounded, size: 20),
+            ),
+          ],
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.78),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  '言',
-                  style: KotonohaTheme.jpTextStyle(
-                    context,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return SizedBox(
+      width: 214,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Row(
                 children: [
-                  Text(
-                    '言の葉',
-                    style: KotonohaTheme.jpTextStyle(
-                      context,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.primary,
-                    ).copyWith(letterSpacing: 1.0, height: 1.1),
-                  ),
-                  Text(
-                    'KOTONOHA',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.6,
-                      color: scheme.onSurfaceVariant,
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.78),
+                      borderRadius: BorderRadius.circular(8),
                     ),
+                    child: Text(
+                      '言',
+                      style: KotonohaTheme.jpTextStyle(
+                        context,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '言の葉',
+                        style: KotonohaTheme.jpTextStyle(
+                          context,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.primary,
+                        ).copyWith(letterSpacing: 0.8, height: 1.1),
+                      ),
+                      Text(
+                        'KOTONOHA',
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.6,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            width: 32,
-            height: 1.5,
-            color: palette.komorebi.withValues(alpha: 0.8),
-          ),
-        ],
+            ),
+            const SizedBox(height: 16),
+            Material(
+              color: palette.paper,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                onTap: onOpenSearch,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: palette.hairline, width: 0.85),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.search_rounded,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '搜尋・反查',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '⌘K',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant.withValues(
+                            alpha: 0.75,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

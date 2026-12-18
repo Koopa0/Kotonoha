@@ -72,7 +72,7 @@ class KotonohaPalette extends ThemeExtension<KotonohaPalette> {
     swatchPreview: Color(0xFF7EC0B0),
   );
 
-  // 2. Aizome (京都藍染) — warm shironeri linen + deep Kyoto indigo
+  // 2. Aizome (藍染和紙) — warm shironeri linen + deep aizome indigo
   static const KotonohaPalette aizomeLight = KotonohaPalette(
     paper: Color(0xFFF4F3EE),
     washiFleck: Color(0xFFD5D7DC),

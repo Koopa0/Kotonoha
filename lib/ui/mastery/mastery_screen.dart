@@ -8,21 +8,31 @@ import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/data/services/snapshot_file_port.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
+import 'package:kotonoha/domain/use_cases/daily_session_composer.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
 import 'package:kotonoha/ui/mastery/mastery_viewmodel.dart';
 import 'package:kotonoha/ui/mastery/settings_sheet.dart';
 import 'package:kotonoha/ui/sprint/sprint_setup_sheet.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
 import 'package:kotonoha/ui/theme/kotonoha_theme.dart';
+import 'package:kotonoha/ui/widgets/adaptive_modal.dart';
 import 'package:kotonoha/ui/widgets/washi_scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Editorial progress ledger: J1–J4 coverage, five grammar axes, conjugation
-/// accuracy, root-cause pitfall notes, and calm mistake notebook.
+/// Adaptive 3-stage Progress ledger: warm welcoming empty state for new
+/// learners, actionable "strong vs review next" focus once practicing, and
+/// complete J1–J4 coverage + conjugation + hesitation breakdown.
 class MasteryScreen extends StatefulWidget {
-  const MasteryScreen({super.key, this.clock});
+  const MasteryScreen({
+    super.key,
+    this.onJumpToPractice,
+    this.onOpenSearch,
+    this.clock,
+  });
 
+  final VoidCallback? onJumpToPractice;
+  final VoidCallback? onOpenSearch;
   final DateTime Function()? clock;
 
   @override
@@ -31,6 +41,7 @@ class MasteryScreen extends StatefulWidget {
 
 class _MasteryScreenState extends State<MasteryScreen> {
   late final MasteryViewModel _vm;
+  bool _expandEmptyLedger = false;
 
   @override
   void initState() {
@@ -50,17 +61,41 @@ class _MasteryScreenState extends State<MasteryScreen> {
     super.dispose();
   }
 
+  void _startFirstMicroPractice() {
+    final curriculum = context.read<CurriculumRepository>();
+    final progress = context.read<StudyProgressRepository>().progress;
+    final quiet = context.read<SettingsRepository>().settings.quietMode;
+    final unit = curriculum.units.firstOrNull;
+    if (unit == null) return;
+    final plan = DailySessionComposer.composeUnitWarmup(
+      unit: unit,
+      progress: progress,
+      now: (widget.clock ?? DateTime.now)(),
+      count: 3,
+      excludeListening: quiet,
+      allowRequeue: false,
+    );
+    if (plan.items.isEmpty) return;
+    unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     final isStudio = MediaQuery.sizeOf(context).width >= 920;
+    final isDesktop = isDesktopLayout(context);
+    final progress = context.watch<StudyProgressRepository>().progress;
 
     return ListenableBuilder(
       listenable: _vm,
       builder: (context, _) {
         final diag = _vm.diagnostics;
         final mistakes = _vm.unresolvedMistakeItems;
+        final hasAnyHistory =
+            progress.mastery.isNotEmpty ||
+            diag.conjugationCells.isNotEmpty ||
+            progress.dailyActivity.isNotEmpty;
 
         final header = Row(
           children: [
@@ -74,12 +109,18 @@ class _MasteryScreenState extends State<MasteryScreen> {
               ),
             ),
             const Spacer(),
+            if (!isDesktop && widget.onOpenSearch != null)
+              IconButton(
+                tooltip: '搜尋課程・文法・變形',
+                onPressed: widget.onOpenSearch,
+                icon: const Icon(Icons.search_rounded, size: 21),
+              ),
             Tooltip(
-              message: '設定與備份',
+              message: '偏好設定與備份',
               child: TextButton.icon(
                 onPressed: () =>
                     unawaited(SettingsSheet.show(context, masteryVm: _vm)),
-                icon: const Icon(Icons.tune_rounded, size: 18),
+                icon: const Icon(Icons.settings_outlined, size: 18),
                 label: const Text('設定'),
               ),
             ),
@@ -307,32 +348,141 @@ class _MasteryScreenState extends State<MasteryScreen> {
               if (i > 0) Divider(color: palette.hairline),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      mistakes[i].ttsText,
-                      style: KotonohaTheme.jpTextStyle(
-                        context,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
+                child: SelectionArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        mistakes[i].ttsText,
+                        style: KotonohaTheme.jpTextStyle(
+                          context,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      mistakes[i].explanationZh,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant,
-                        height: 1.45,
+                      const SizedBox(height: 4),
+                      Text(
+                        mistakes[i].explanationZh,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                          height: 1.45,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
         ];
+
+        // Warm welcoming Stage-1 state when no attempts have been logged yet.
+        if (!hasAnyHistory) {
+          return EditorialColumn(
+            maxWidth: isStudio ? 920 : 600,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                isStudio ? 36 : 20,
+                isStudio ? 26 : 16,
+                isStudio ? 36 : 20,
+                40,
+              ),
+              children: [
+                header,
+                const SizedBox(height: 20),
+                Container(
+                  padding: EdgeInsets.all(isStudio ? 28 : 22),
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: palette.hairline, width: 0.9),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '從第一輪練習開始累積',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '完成 3 題小練習後，這裡會自動整理你最近比較順手的文法、容易猶豫的句子，以及動詞音便的弱點診斷，幫你決定下一步該練什麼。',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.6,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: _startFirstMicroPractice,
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 19,
+                            ),
+                            label: const Text('開始 3 題微練習'),
+                          ),
+                          if (widget.onJumpToPractice != null)
+                            OutlinedButton(
+                              onPressed: widget.onJumpToPractice,
+                              child: const Text('探索練習項目'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                InkWell(
+                  onTap: () =>
+                      setState(() => _expandEmptyLedger = !_expandEmptyLedger),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          _expandEmptyLedger
+                              ? '收合 J1–J4 完整統計'
+                              : '查看 J1–J4 完整學習統計',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _expandEmptyLedger
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_expandEmptyLedger) ...[
+                  const SizedBox(height: 12),
+                  _LedgerSurface(children: coverageAndAxes),
+                ],
+              ],
+            ),
+          );
+        }
 
         if (isStudio) {
           return EditorialColumn(
@@ -365,15 +515,15 @@ class _MasteryScreenState extends State<MasteryScreen> {
 
         return EditorialColumn(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 16, 22, 36),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
             children: [
               header,
               const SizedBox(height: 16),
-              ...coverageAndAxes,
+              ...diagnosticsAndMistakes,
               const SizedBox(height: 22),
               Divider(color: palette.hairline),
               const SizedBox(height: 18),
-              ...diagnosticsAndMistakes,
+              ...coverageAndAxes,
             ],
           ),
         );
@@ -395,7 +545,7 @@ class _LedgerSurface extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: palette.hairline, width: 0.9),
       ),
       child: Column(

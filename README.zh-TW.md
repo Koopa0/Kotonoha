@@ -7,9 +7,13 @@
 
 離線優先的繁體中文日語主動學習 App，對齊《大家的日本語》與 JLPT N5–N4 核心課綱，收錄 **J1–J4 共 29 個單元**、**127 個文法重點**、**367 道實戰題組**與 **149 個動詞／形容詞活用詞庫**。
 
-| 今日首頁 | 預習學習卡 | 主動輸出練習 | 課程路線 |
+| 今日首頁（手機） | 預習學習卡 | 主動輸出練習 | 課程路線 |
 | :---: | :---: | :---: | :---: |
 | <a href="screenshots/01-today.png"><img src="screenshots/01-today.png" width="205" alt="今日首頁：預習學習卡、暖身小練與快速切換課別"></a> | <a href="screenshots/02-learn.png"><img src="screenshots/02-learn.png" width="205" alt="預習學習卡：語感解析、振假名例句與避坑提醒"></a> | <a href="screenshots/03-drill.png"><img src="screenshots/03-drill.png" width="205" alt="主動輸出練習：基線對齊振假名與即時回饋"></a> | <a href="screenshots/04-course.png"><img src="screenshots/04-course.png" width="205" alt="課程路線：J1–J4 29 單元與全文搜尋"></a> |
+
+| 桌面／Web 工作台 — 今日 | 課程 Master-Detail 雙窗格（`/#/course/L14`） | 練習主頁與離線教具 |
+| :---: | :---: | :---: |
+| <a href="screenshots/05-desktop-today.png"><img src="screenshots/05-desktop-today.png" width="280" alt="桌面今日工作台：四大導覽側欄、單一焦點學習卡與即時例句"></a> | <a href="screenshots/06-desktop-course.png"><img src="screenshots/06-desktop-course.png" width="280" alt="桌面課程雙窗格：左側 J1–J4 課表與右側常駐 L14 句型骨架"></a> | <a href="screenshots/07-desktop-practice.png"><img src="screenshots/07-desktop-practice.png" width="280" alt="桌面練習主頁：主動輸出、跨課混淆專練與離線視覺教具"></a> |
 
 *畫面截圖說明與重拍規範請見 [screenshots/README.md](screenshots/README.md)。*
 
@@ -18,8 +22,8 @@
 - **和紙書頁閱讀體驗、零考試壓力** — 每課以無多餘框線的例句優先**預習學習卡**開場（自動記憶頁碼），搭配振假名語音、避坑提醒、細線展開語感筆記與內嵌**互動活用實驗台／音變對照矩陣**，接著銜接 5 題暖身或 1 分鐘 3 題微練習。
 - **單手拇指熱區操練舞台（六大題型＋安靜模式）** — 題目浮現於上半部閱讀區，選項、鍵盤輸入與回饋面板自然沉落於下半部拇指區；涵蓋助詞辨析、語境雙洞題（助詞＋動詞形態）、即時活用（點選／日文鍵盤／羅馬拼音預覽）、詞塊組句、點擊除錯，以及先開口回答再揭曉的聽力題（`1.0x` / `0.75x`），開啟**安靜模式**時不扣分。
 - **29 課全開放與「專練」分段** — 自由標記學習狀態與跳級，切換課程頁 **`專練`** 分段即可練習 **6 組跨課對照專練**（`は・が・も・の`、`と・ば・たら・なら`、受身／使役等），搜尋列支援直接輸入 `食べなかった`、`待たされました` 或羅馬拼音離線反查原形與活用表。
-- **溫潤和紙工藝色盤** — 提供**青磁和紙**、**京都藍染**、**朱紙暖墨**三套淺色／深色暖紙墨韻主題，拿掉底部紅點壓力徽章，搭配基線對齊振假名（全程顯示／點漢字才看／關閉）與語幹詞尾雙色高亮。
-- **跨平台 100% 離線本機儲存（Android / iOS / Web / macOS）** — 桌面與網頁寬螢幕自動切換為側邊 `NavigationRail` 並支援鍵盤快捷鍵（學習卡 `←`/`→`/`Space`、操練 `1`–`4`/`Enter`/`R`）；無帳號、無廣告、無雲端追蹤，進度存於本機並支援單檔 JSON 匯出與 SHA-256 校驗還原。
+- **溫潤和紙工藝色盤** — 提供**青磁和紙**、**藍染和紙**、**朱紙暖墨**三套淺色／深色暖紙墨韻主題，拿掉底部紅點壓力徽章，搭配基線對齊振假名（全程顯示／點漢字才看／關閉）與語幹詞尾雙色高亮。
+- **跨平台四大主頁＋離線互動教具（Android / iOS / macOS / Web Wasm）** — 以**今日／課程／練習／進度**四區重新整理資訊架構，支援全域設定（`⌘,`）、`⌘K` 離線搜尋與動詞反查、Web 網址路由（`/#/course/L14`）、**に・で・へ・と 空間圖解**、**時鐘與月曆音變盤**與日文選取複製；無帳號、無廣告，進度支援單檔 JSON＋SHA-256 校驗還原。
 
 <details>
 <summary><strong>課程範圍一覽（J1–J4 · 共 29 課）</strong></summary>
@@ -55,7 +59,7 @@ dart format --output=none --set-exit-if-changed .
 flutter analyze --fatal-infos --fatal-warnings
 flutter test
 flutter build apk --release
-flutter build web --release
+flutter build web --wasm --release
 flutter build macos --release
 ```
 

@@ -34,7 +34,7 @@ enum PalettePreset {
 
   String get labelZh => switch (this) {
     PalettePreset.celadon => '青磁和紙',
-    PalettePreset.aizome => '京都藍染',
+    PalettePreset.aizome => '藍染和紙',
     PalettePreset.akane => '朱紙暖墨',
   };
 

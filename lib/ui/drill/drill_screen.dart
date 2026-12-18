@@ -256,6 +256,7 @@ class _DrillScreenState extends State<DrillScreen> {
                       children: [
                         _TopBar(
                           unitCode: unit?.code ?? '',
+                          unitTitle: unit?.titleZh ?? '',
                           kindLabel: item.kind.labelZh,
                           isRequeued: _vm.isRequeuedTurn,
                           index: _vm.currentIndex + 1,
@@ -709,24 +710,24 @@ class _DrillScreenState extends State<DrillScreen> {
     required bool showKeycaps,
   }) {
     return switch (item) {
-      final ParticleDrill d => GridView.count(
-        crossAxisCount: 2,
+      final ParticleDrill d => GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 2.35,
-        children: [
-          for (var i = 0; i < d.options.length; i++)
-            _OptionTile(
-              label: d.options[i],
-              useJpFont: true,
-              furiganaVisibility: furiganaVisibility,
-              state: _optionState(i, d.correctIndex),
-              shortcutNumber: showKeycaps && !_vm.revealed ? i + 1 : null,
-              onTap: () => unawaited(_vm.selectOption(i)),
-            ),
-        ],
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          mainAxisExtent: showKeycaps ? 60 : 66,
+        ),
+        itemCount: d.options.length,
+        itemBuilder: (_, i) => _OptionTile(
+          label: d.options[i],
+          useJpFont: true,
+          furiganaVisibility: furiganaVisibility,
+          state: _optionState(i, d.correctIndex),
+          shortcutNumber: showKeycaps && !_vm.revealed ? i + 1 : null,
+          onTap: () => unawaited(_vm.selectOption(i)),
+        ),
       ),
       final ConjugationDrill d => _buildConjugationDock(
         d,
@@ -978,6 +979,7 @@ class _DrillScreenState extends State<DrillScreen> {
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.unitCode,
+    required this.unitTitle,
     required this.kindLabel,
     required this.isRequeued,
     required this.index,
@@ -994,6 +996,7 @@ class _TopBar extends StatelessWidget {
   });
 
   final String unitCode;
+  final String unitTitle;
   final String kindLabel;
   final bool isRequeued;
   final int index;
@@ -1061,7 +1064,11 @@ class _TopBar extends StatelessWidget {
                         ],
                         Flexible(
                           child: Text(
-                            isRequeued ? '$kindLabel · 再確認一次' : kindLabel,
+                            isRequeued
+                                ? '$kindLabel · 再確認一次'
+                                : (unitTitle.isNotEmpty
+                                      ? unitTitle
+                                      : kindLabel),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1076,7 +1083,7 @@ class _TopBar extends StatelessWidget {
                       ],
                     ),
                     Text(
-                      '$index / $total',
+                      '$kindLabel · $index / $total',
                       style: TextStyle(
                         fontSize: 11,
                         color: scheme.onSurfaceVariant,
@@ -1096,15 +1103,30 @@ class _TopBar extends StatelessWidget {
                     size: 19,
                   ),
                 ),
-              IconButton(
-                onPressed: onToggleQuietMode,
-                tooltip: quietMode ? '關閉安靜模式（恢復播音）' : '開啟安靜模式（不播音）',
-                icon: Icon(
-                  quietMode
-                      ? Icons.volume_off_rounded
-                      : Icons.volume_up_outlined,
-                  size: 19,
-                  color: quietMode ? scheme.primary : null,
+              Tooltip(
+                message: quietMode ? '關閉安靜模式（恢復播音）' : '開啟安靜模式（不播音）',
+                child: TextButton.icon(
+                  onPressed: onToggleQuietMode,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 34),
+                  ),
+                  icon: Icon(
+                    quietMode
+                        ? Icons.volume_off_rounded
+                        : Icons.hearing_rounded,
+                    size: 16,
+                    color: quietMode ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  label: Text(
+                    quietMode ? '安靜' : '有聲',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: quietMode
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
               TextButton(
@@ -1515,22 +1537,25 @@ class _FeedbackDock extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 12),
-              GestureDetector(
-                onTap: onSpeak,
-                behavior: HitTestBehavior.opaque,
-                child: item is ConjugationDrill
-                    ? InflectionHighlightText(
-                        stem: (item as ConjugationDrill).correctOption.stem,
-                        inflection:
-                            (item as ConjugationDrill).correctOption.inflection,
-                        reading:
-                            (item as ConjugationDrill).correctOption.reading,
-                      )
-                    : FuriganaText(
-                        item.revealSentence,
-                        visibility: furiganaVisibility,
-                        fontSize: 20,
-                      ),
+              SelectionArea(
+                child: GestureDetector(
+                  onTap: onSpeak,
+                  behavior: HitTestBehavior.opaque,
+                  child: item is ConjugationDrill
+                      ? InflectionHighlightText(
+                          stem: (item as ConjugationDrill).correctOption.stem,
+                          inflection: (item as ConjugationDrill)
+                              .correctOption
+                              .inflection,
+                          reading:
+                              (item as ConjugationDrill).correctOption.reading,
+                        )
+                      : FuriganaText(
+                          item.revealSentence,
+                          visibility: furiganaVisibility,
+                          fontSize: 20,
+                        ),
+                ),
               ),
               const SizedBox(height: 8),
               Text(

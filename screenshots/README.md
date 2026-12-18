@@ -1,13 +1,23 @@
 # Screenshots
 
-README files use these four app-only framed captures (`1080 × 2212`, system status bar and gesture pill removed, rounded corners with subtle border for Light/Dark GitHub contrast) from Android (Pixel 7) running the N5–N4 (J1–J4) Kotonoha app.
+README files showcase both **Mobile** (`1080 × 2212` app-only framed captures from Android Pixel 7 in Warm Washi Light) and **Desktop & Web Studio** (`1280 × 800` captures from Flutter Web Wasm / macOS layout in Warm Sumi Dark).
+
+## Mobile (Android / iOS)
 
 | File | Screen |
 | --- | --- |
-| `01-today.png` | 今日 — study-first home, daily goal ring, learn & warm-up CTAs, upcoming carousel |
-| `02-learn.png` | 預習學習卡 — grammar nuance, furigana examples with audio, Taiwan-learner tips |
-| `03-drill.png` | 主動練習 — baseline-aligned furigana, active output drill, instant feedback |
-| `04-course.png` | 課程路線 — J1–J4 29 units with Material 3 SearchAnchor |
+| `01-today.png` | 今日 — study-first home, learn & warm-up CTAs |
+| `02-learn.png` | 預習學習卡 — example-first grammar card, furigana audio, Taiwan-learner tips |
+| `03-drill.png` | 主動練習 — two-zone thumb dock, baseline-aligned furigana, instant feedback |
+| `04-course.png` | 課程路線 — J1–J4 29 units with offline reverse search |
+
+## Desktop & Web Studio (macOS / Web Wasm)
+
+| File | Screen |
+| --- | --- |
+| `05-desktop-today.png` | Today Studio — 4-pillar sidebar, `⌘K` search, single-focus lesson card with live Japanese sentence |
+| `06-desktop-course.png` | Course Master-Detail (`/#/course/L14`) — J1–J4 list synced live with grammar skeleton inspector |
+| `07-desktop-practice.png` | Practice Hub — output modes, 6 cross-unit contrast packs, and offline P2 visual labs |
 
 ## Recapturing Clean Screenshots
 

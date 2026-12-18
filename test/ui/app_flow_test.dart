@@ -290,16 +290,32 @@ void main() {
       await tester.tap(find.text('回到首頁'));
       await tester.pumpAndSettle();
 
-      // Tab 3: Progress & Settings — switch palette to Kyoto Aizome & Dark
+      // Tab 4: Progress & Settings — switch palette to Aizome Indigo & Dark
       await tester.tap(find.text('進度'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('設定與備份'));
+      await tester.tap(find.byTooltip('偏好設定與備份').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('京都藍染'));
-      await tester.pumpAndSettle();
+      final sheetScroll = find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('深色'),
+        150,
+        scrollable: sheetScroll,
+      );
       await tester.tap(find.text('深色'));
       await tester.pumpAndSettle();
-      expect(find.text('偏好設定與備份'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('藍染和紙'),
+        150,
+        scrollable: sheetScroll,
+      );
+      await tester.tap(find.text('藍染和紙'));
+      await tester.pumpAndSettle();
+      expect(find.text('藍染和紙'), findsOneWidget);
     },
   );
 
@@ -318,7 +334,7 @@ void main() {
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();
 
-    expect(find.text('正在學習 · L01'), findsOneWidget);
+    expect(find.text('目前學習 · L01'), findsOneWidget);
 
     await tester.tap(find.text('課程'));
     await tester.pumpAndSettle();
@@ -328,17 +344,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '食べなかった');
     await tester.pumpAndSettle();
-    expect(find.textContaining('反查命中'), findsWidgets);
+    expect(find.textContaining('反查'), findsWidgets);
     await tester.enterText(find.byType(TextField).last, '待たされました');
     await tester.pumpAndSettle();
     expect(find.textContaining('待つ'), findsWidgets);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-
-    // Cross-unit contrast packs live cleanly in the dedicated '專練' segment
-    await tester.tap(find.text('專練'));
-    await tester.pumpAndSettle();
-    expect(find.text('は・が・も・の'), findsOneWidget);
 
     for (final bookCode in const ['J1', 'J2', 'J3', 'J4']) {
       await tester.tap(find.text(bookCode));
@@ -356,6 +367,11 @@ void main() {
           .first,
     );
     expect(find.text('N4-04'), findsOneWidget);
+
+    // Cross-unit contrast packs now live cleanly in the dedicated '練習' tab
+    await tester.tap(find.text('練習'));
+    await tester.pumpAndSettle();
+    expect(find.text('は・が・も・の'), findsOneWidget);
   });
 
   testWidgets(
@@ -383,20 +399,27 @@ void main() {
       await tester.tap(find.byTooltip('離開學習'));
       await tester.pumpAndSettle();
 
-      expect(find.text('繼續學習卡'), findsOneWidget);
-      expect(find.textContaining('第 3 張'), findsOneWidget);
+      expect(find.text('繼續學習'), findsOneWidget);
+      expect(find.textContaining('第 3/'), findsOneWidget);
 
       // Re-open -> lands directly on card 3 instead of card 1
-      await tester.tap(find.text('繼續學習卡'));
+      await tester.tap(find.text('繼續學習'));
       await tester.pumpAndSettle();
       expect(find.textContaining('3 / '), findsOneWidget);
       await tester.tap(find.byTooltip('離開學習'));
       await tester.pumpAndSettle();
 
-      // Launch 3-question micro-practice -> verify exact 3-item queue without forced requeue
-      await tester.tap(find.textContaining('只練 3 題（1 分鐘）'));
+      // Switch daily goal to 3 in global Settings -> Today offers 3-question micro-practice
+      await tester.tap(find.byTooltip('偏好設定與備份').first);
       await tester.pumpAndSettle();
-      expect(find.text('1 / 3'), findsOneWidget);
+      await tester.tap(find.text('3 題'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('3 題'))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('練 3 題 · 1 分鐘'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 / 3'), findsOneWidget);
       await tester.tap(find.byTooltip('離開操練'));
       await tester.pumpAndSettle();
     },
