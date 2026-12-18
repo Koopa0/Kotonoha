@@ -47,7 +47,7 @@ void main() {
   });
 
   testWidgets(
-    'real navigation: Course J1–J4 roadmap, Practice hub, SearchAnchor, and Progress tab',
+    'real navigation: Course J1–J4 roadmap, SearchAnchor, and Progress tab',
     (tester) async {
       final widget = await app.bootstrap();
       await tester.pumpWidget(widget);

@@ -32,6 +32,9 @@ class CourseScreen extends StatefulWidget {
     this.onOpenSearch,
   });
 
+  /// Viewport width where the embedded Master-Detail inspector pane activates.
+  static const double splitBreakpoint = 960;
+
   final String? selectedUnitCode;
   final ValueChanged<String?>? onSelectUnitCode;
   final VoidCallback? onOpenSearch;
@@ -55,6 +58,8 @@ class _CourseScreenState extends State<CourseScreen> {
   late final CourseViewModel _vm;
   late final SearchController _searchController;
   String? _selectedUnitId;
+  String? _presentedCompactUnitCode;
+  bool _initialCompactSyncScheduled = false;
 
   @override
   void initState() {
@@ -69,23 +74,69 @@ class _CourseScreenState extends State<CourseScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialCompactSyncScheduled) {
+      _initialCompactSyncScheduled = true;
+      _maybePresentCompactUnitForRoute(widget.selectedUnitCode);
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant CourseScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selectedUnitCode != oldWidget.selectedUnitCode) {
       _syncFromUnitCode(widget.selectedUnitCode);
+      _maybePresentCompactUnitForRoute(widget.selectedUnitCode);
     }
   }
 
-  void _syncFromUnitCode(String? unitCode) {
-    if (unitCode == null || unitCode.isEmpty) return;
-    final target = context
+  LessonUnit? _resolveUnitByCode(String? unitCode) {
+    if (unitCode == null || unitCode.isEmpty) return null;
+    final upper = unitCode.toUpperCase();
+    return context
         .read<CurriculumRepository>()
         .units
-        .where((u) => u.code.toUpperCase() == unitCode.toUpperCase())
+        .where((u) => u.code.toUpperCase() == upper)
         .firstOrNull;
+  }
+
+  void _syncFromUnitCode(String? unitCode) {
+    final target = _resolveUnitByCode(unitCode);
     if (target == null) return;
     _vm.selectBook(target.bookId);
     _selectedUnitId = target.id;
+  }
+
+  void _maybePresentCompactUnitForRoute(String? unitCode) {
+    if (unitCode == null || unitCode.isEmpty) {
+      _presentedCompactUnitCode = null;
+      return;
+    }
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= CourseScreen.splitBreakpoint) return;
+    final target = _resolveUnitByCode(unitCode);
+    if (target == null || _presentedCompactUnitCode == target.code) return;
+    _presentedCompactUnitCode = target.code;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (MediaQuery.sizeOf(context).width >= CourseScreen.splitBreakpoint) {
+        _presentedCompactUnitCode = null;
+        return;
+      }
+      unawaited(
+        UnitDetailSheet.show(context, unit: target).whenComplete(() {
+          if (!mounted) return;
+          if (_presentedCompactUnitCode == target.code) {
+            _presentedCompactUnitCode = null;
+            if (widget.selectedUnitCode?.toUpperCase() ==
+                target.code.toUpperCase()) {
+              widget.onSelectUnitCode?.call(null);
+            }
+          }
+        }),
+      );
+    });
   }
 
   @override
@@ -99,7 +150,16 @@ class _CourseScreenState extends State<CourseScreen> {
     HapticFeedback.selectionClick();
     _vm.selectBook(unit.bookId);
     setState(() => _selectedUnitId = unit.id);
-    widget.onSelectUnitCode?.call(unit.code);
+    if (widget.onSelectUnitCode != null) {
+      widget.onSelectUnitCode!(unit.code);
+      if (!isSplitStudio &&
+          widget.selectedUnitCode?.toUpperCase() == unit.code.toUpperCase()) {
+        // Re-tapping the already-routed unit opens its modal cleanly.
+        _presentedCompactUnitCode = null;
+        _maybePresentCompactUnitForRoute(unit.code);
+      }
+      return;
+    }
     if (!isSplitStudio) {
       unawaited(UnitDetailSheet.show(context, unit: unit));
     }
@@ -110,7 +170,8 @@ class _CourseScreenState extends State<CourseScreen> {
     final scheme = Theme.of(context).colorScheme;
     final palette = KotonohaPalette.of(context);
     final links = context.read<ExternalLinkService>();
-    final isSplitStudio = MediaQuery.sizeOf(context).width >= 960;
+    final isSplitStudio =
+        MediaQuery.sizeOf(context).width >= CourseScreen.splitBreakpoint;
     final isDesktop = isDesktopLayout(context);
 
     return ListenableBuilder(
@@ -210,7 +271,11 @@ class _CourseScreenState extends State<CourseScreen> {
             final nextUnits = _vm.unitsInSelectedBook;
             final nextFirst = nextUnits.isNotEmpty ? nextUnits.first : null;
             setState(() => _selectedUnitId = nextFirst?.id);
-            widget.onSelectUnitCode?.call(nextFirst?.code);
+            if (isSplitStudio) {
+              widget.onSelectUnitCode?.call(nextFirst?.code);
+            } else {
+              widget.onSelectUnitCode?.call(null);
+            }
           },
         );
 

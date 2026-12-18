@@ -10,7 +10,6 @@ import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/ui/course/course_screen.dart';
-import 'package:kotonoha/ui/course/unit_detail_sheet.dart';
 import 'package:kotonoha/ui/mastery/mastery_screen.dart';
 import 'package:kotonoha/ui/mastery/settings_sheet.dart';
 import 'package:kotonoha/ui/navigation/kotonoha_location.dart';
@@ -19,7 +18,6 @@ import 'package:kotonoha/ui/search/command_palette_dialog.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
 import 'package:kotonoha/ui/theme/kotonoha_theme.dart';
 import 'package:kotonoha/ui/today/today_screen.dart';
-import 'package:kotonoha/ui/widgets/adaptive_modal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -102,10 +100,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openUnitFromGlobalSearch(LessonUnit unit) {
+    // CourseScreen owns presenting the unit (embedded Master-Detail at >=960px
+    // or adaptive modal below 960px), keeping global search and URL reload
+    // routed through one single path.
     _selectCourseUnitCode(unit.code);
-    if (!isDesktopLayout(context)) {
-      unawaited(UnitDetailSheet.show(context, unit: unit));
-    }
   }
 
   void _openGlobalSearch() {
