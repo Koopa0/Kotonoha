@@ -15,6 +15,7 @@ import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
 import 'package:kotonoha/main.dart';
 import 'package:kotonoha/ui/course/course_screen.dart';
+import 'package:kotonoha/ui/course/unit_detail_sheet.dart';
 import 'package:kotonoha/ui/drill/drill_screen.dart';
 import 'package:kotonoha/ui/drill/session_summary_screen.dart';
 import 'package:kotonoha/ui/learn/lesson_learn_screen.dart';
@@ -175,10 +176,22 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('言の葉'), findsOneWidget);
+      expect(find.text('快速練習'), findsOneWidget);
+      expect(find.text('鍵盤快捷鍵'), findsOneWidget);
 
       await tester.tap(find.text('課程'));
       await tester.pumpAndSettle();
       expect(find.byType(CourseScreen), findsOneWidget);
+      // Master-Detail split inspector is embedded live on desktop widths.
+      expect(find.byType(UnitDetailContent), findsOneWidget);
+
+      await tester.tap(find.text('進度'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('設定'));
+      await tester.pumpAndSettle();
+      // Desktop modals open as centered Dialog instead of bottom sheet.
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text('偏好設定與備份'), findsOneWidget);
     },
   );
 

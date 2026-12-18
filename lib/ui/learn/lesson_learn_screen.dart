@@ -424,6 +424,7 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
         child: Scaffold(
           body: SafeArea(
             child: EditorialColumn(
+              maxWidth: isWide ? 780 : 600,
               child: Column(
                 children: [
                   // Razor-thin top progress ink rule

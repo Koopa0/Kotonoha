@@ -274,6 +274,7 @@ class _DrillScreenState extends State<DrillScreen> {
                         // Upper editorial prompt stage: breathes centered on the paper.
                         Expanded(
                           child: EditorialColumn(
+                            maxWidth: isWide ? 740 : 600,
                             child: LayoutBuilder(
                               builder: (context, constraints) {
                                 return SingleChildScrollView(
@@ -340,6 +341,7 @@ class _DrillScreenState extends State<DrillScreen> {
                         ),
                         // Lower thumb-zone dock: tactile answer deck or editorial feedback.
                         EditorialColumn(
+                          maxWidth: isWide ? 740 : 600,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
                               maxHeight: maxDockHeight,
