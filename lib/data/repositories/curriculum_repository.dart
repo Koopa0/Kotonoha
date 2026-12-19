@@ -4,7 +4,6 @@
 import 'package:kotonoha/data/services/asset_curriculum_loader.dart';
 import 'package:kotonoha/domain/conjugation/conjugator.dart';
 import 'package:kotonoha/domain/conjugation/distractor_generator.dart';
-import 'package:kotonoha/domain/conjugation/kana_normalizer.dart';
 import 'package:kotonoha/domain/models/conjugation.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
@@ -14,6 +13,8 @@ abstract class CurriculumRepository {
   List<Book> get books;
   List<LessonUnit> get units;
   List<LexiconEntry> get lexicon;
+  Map<String, String> get pitfallLabels;
+  Map<String, String> get pitfallAliases;
 
   Book? bookById(String id);
   LessonUnit? unitById(String id);
@@ -22,7 +23,8 @@ abstract class CurriculumRepository {
   GrammarPoint? grammarPointById(String id);
 
   /// Reverse-deconjugates an inflected Japanese or Romaji query back to its
-  /// matching lexicon entries and forms (e.g. `食べなかった`, `待たされました`).
+  /// matching lexicon entries and forms (e.g. `食べなかった`, `待たされました`,
+  /// `書いてください`).
   List<ReverseConjugationMatch> reverseLookup(String query);
 }
 
@@ -31,6 +33,8 @@ class LocalCurriculumRepository implements CurriculumRepository {
     : books = bundle.books,
       units = bundle.units,
       lexicon = bundle.lexicon,
+      pitfallLabels = bundle.pitfallLabels,
+      pitfallAliases = bundle.pitfallAliases,
       _booksById = {for (final b in bundle.books) b.id: b},
       _unitsById = {for (final u in bundle.units) u.id: u},
       _drillsById = {
@@ -56,6 +60,12 @@ class LocalCurriculumRepository implements CurriculumRepository {
 
   @override
   final List<LexiconEntry> lexicon;
+
+  @override
+  final Map<String, String> pitfallLabels;
+
+  @override
+  final Map<String, String> pitfallAliases;
 
   final Map<String, Book> _booksById;
   final Map<String, LessonUnit> _unitsById;
@@ -84,9 +94,7 @@ class LocalCurriculumRepository implements CurriculumRepository {
 
   @override
   List<ReverseConjugationMatch> reverseLookup(String query) {
-    final normalized = KanaNormalizer.normalize(query);
-    if (normalized.isEmpty) return const [];
     final index = _reverseIndex ??= Conjugator.buildReverseIndex(lexicon);
-    return index[normalized] ?? const [];
+    return Conjugator.lookupReverse(index, query);
   }
 }

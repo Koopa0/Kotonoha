@@ -39,7 +39,6 @@ dependencies:
     sdk: flutter
   flutter_tts: ^4.2.5
   path: ^1.9.1
-  path_provider: ^2.1.5
   file_picker: ^13.6.3
   url_launcher: ^6.3.1
   material_ui: ^1.14.0
@@ -68,7 +67,7 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/icon/app_icon.png"
-  adaptive_icon_background: "#F2F5F3" # AppColors.paper (cool washi)
+  adaptive_icon_background: "#F5F4EE" # KotonohaPalette paper (warm washi)
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   remove_alpha_ios: true
   min_sdk_android: 21

@@ -346,6 +346,49 @@ abstract final class DailySessionComposer {
     );
   }
 
+  /// Composes a targeted session focusing on one recurring pitfall tag,
+  /// backfilling from matching grammar points when fewer than 3 drills share
+  /// the exact tag.
+  static DrillSessionPlan composePitfallSession({
+    required List<LessonUnit> allUnits,
+    required String pitfallTag,
+    required String titleZh,
+    required bool excludeListening,
+    int maxItems = 3,
+    String subtitleLabel = '常錯專練',
+  }) {
+    final matching = <DrillItem>[];
+    for (final unit in allUnits) {
+      for (final drill in unit.drills) {
+        if (drill.pitfallTag != pitfallTag) continue;
+        if (excludeListening && drill is ListenDrill) continue;
+        matching.add(drill);
+      }
+    }
+    if (matching.length < 3 && matching.isNotEmpty) {
+      final gpIds = matching.map((d) => d.grammarPointId).toSet();
+      final seenIds = matching.map((d) => d.id).toSet();
+      for (final unit in allUnits) {
+        for (final drill in unit.drills) {
+          if (seenIds.contains(drill.id)) continue;
+          if (!gpIds.contains(drill.grammarPointId)) continue;
+          if (excludeListening && drill is ListenDrill) continue;
+          matching.add(drill);
+          seenIds.add(drill.id);
+          if (matching.length >= 3) break;
+        }
+        if (matching.length >= 3) break;
+      }
+    }
+    final picked = matching.take(maxItems).toList(growable: false);
+    return DrillSessionPlan(
+      kind: SessionKind.unitPractice,
+      title: titleZh,
+      subtitle: '${picked.length} 題$subtitleLabel',
+      items: List<DrillItem>.unmodifiable(picked),
+    );
+  }
+
   static double _priorityScore(MasteryRecord? rec, DateTime now, Random rng) {
     final jitter = rng.nextDouble() * 0.4;
     if (rec == null) return 2.0 + jitter;

@@ -30,23 +30,33 @@ class SpeakPillButton extends StatelessWidget {
     final palette = KotonohaPalette.of(context);
     final fg = isPlaying ? scheme.onPrimary : scheme.onPrimaryContainer;
 
+    void handlePlay() {
+      HapticFeedback.selectionClick();
+      onPlay();
+    }
+
+    void handleToggleSpeed() {
+      HapticFeedback.selectionClick();
+      onToggleSpeed();
+    }
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
           button: true,
           label: label,
+          value: isPlaying ? '播放中' : null,
+          onTap: handlePlay,
+          excludeSemantics: true,
           child: Material(
             color: isPlaying ? scheme.primary : scheme.primaryContainer,
             borderRadius: BorderRadius.circular(24),
             child: InkWell(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onPlay();
-              },
+              onTap: handlePlay,
               borderRadius: BorderRadius.circular(24),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 40),
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -76,17 +86,16 @@ class SpeakPillButton extends StatelessWidget {
         Semantics(
           button: true,
           label: speed == SpeechSpeed.slow ? '目前慢速，切換常速' : '目前常速，切換慢速',
+          onTap: handleToggleSpeed,
+          excludeSemantics: true,
           child: Material(
             color: scheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onToggleSpeed();
-              },
+              onTap: handleToggleSpeed,
               borderRadius: BorderRadius.circular(20),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 40),
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 11,

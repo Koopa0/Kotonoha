@@ -283,7 +283,7 @@ final class BuildSentenceDrill extends DrillItem {
   String get revealSentence => fullSentence;
 }
 
-/// Tap the buggy segment inside a common Taiwan-learner mistake, then pick the fix.
+/// Tap the buggy segment inside a common mistake sentence, then pick the fix.
 final class ErrorDebugDrill extends DrillItem {
   const ErrorDebugDrill({
     required super.id,

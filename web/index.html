@@ -7,6 +7,9 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="言の葉 · Kotonoha — 離線優先的繁體中文日語主動學習 App（N5–N4 · J1–J4 29 課）。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="言の葉 · Kotonoha">
+  <meta property="og:description" content="離線優先的繁體中文日語主動學習 App，涵蓋 N5–N4 核心 29 課、六大主動輸出題型與動詞活用反查。">
   <meta name="theme-color" content="#F5F4EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121513" media="(prefers-color-scheme: dark)">
 
@@ -22,21 +25,93 @@
   <title>言の葉 · Kotonoha</title>
   <link rel="manifest" href="manifest.json">
   <style>
+    :root {
+      --paper: #F5F4EE;
+      --ink: #1D2421;
+      --muted: #606B65;
+      --accent: #284B43;
+      --hairline: #E2E0D6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #121513;
+        --ink: #ECEAE4;
+        --muted: #9CA6A0;
+        --accent: #84C4B4;
+        --hairline: #262E2A;
+      }
+    }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #F5F4EE;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "PingFang TC", "Noto Sans TC", sans-serif;
     }
-    @media (prefers-color-scheme: dark) {
-      html, body {
-        background-color: #121513;
-      }
+    #kotonoha-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background-color: var(--paper);
+      transition: opacity 280ms ease-out;
+      z-index: 9999;
+    }
+    #kotonoha-splash.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .kotonoha-title {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+    }
+    .kotonoha-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+    .kotonoha-bar {
+      width: 120px;
+      height: 2px;
+      border-radius: 999px;
+      background-color: var(--hairline);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .kotonoha-bar::after {
+      content: "";
+      display: block;
+      width: 42%;
+      height: 100%;
+      background-color: var(--accent);
+      animation: kotonoha-slide 1.2s ease-in-out infinite;
+    }
+    @keyframes kotonoha-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .kotonoha-bar::after { animation: none; width: 100%; opacity: 0.5; }
+      #kotonoha-splash { transition: none; }
     }
   </style>
 </head>
 <body>
+  <div id="kotonoha-splash" role="status" aria-live="polite">
+    <div class="kotonoha-title">言の葉</div>
+    <div class="kotonoha-sub">正在展開和紙書頁…</div>
+    <div class="kotonoha-bar" aria-hidden="true"></div>
+  </div>
+  <noscript>
+    <p style="padding:24px;text-align:center;">請啟用 JavaScript 與 WebAssembly 以使用 言の葉 · Kotonoha。</p>
+  </noscript>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

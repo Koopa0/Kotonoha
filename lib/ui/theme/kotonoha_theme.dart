@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Koopa
 // SPDX-License-Identifier: MIT
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/ui/theme/kotonoha_palette.dart';
@@ -9,6 +11,16 @@ import 'package:material_ui/material_ui.dart';
 /// Material 3 foundation paired with 3 curated Japanese editorial craft palettes.
 abstract final class KotonohaTheme {
   static const String jpFontFamily = 'KleeOne';
+
+  /// Local OS CJK fallbacks so mixed Traditional Chinese labels or uncommon
+  /// kanji never render missing-glyph boxes or trigger slow CDN font fetches.
+  static const List<String> cjkFontFallback = [
+    'Hiragino Sans',
+    'PingFang TC',
+    'Noto Sans CJK TC',
+    'Noto Sans TC',
+    'sans-serif',
+  ];
 
   /// Textbook-handwriting style for featured Japanese prompts and sentences.
   static TextStyle jpTextStyle(
@@ -20,6 +32,7 @@ abstract final class KotonohaTheme {
   }) {
     return TextStyle(
       fontFamily: jpFontFamily,
+      fontFamilyFallback: cjkFontFallback,
       fontSize: fontSize,
       fontWeight: fontWeight,
       height: height,
@@ -277,6 +290,15 @@ abstract final class KotonohaTheme {
     );
 
     return base.copyWith(
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
@@ -296,7 +318,6 @@ abstract final class KotonohaTheme {
         surfaceTintColor: Colors.transparent,
         indicatorColor: scheme.primaryContainer.withValues(alpha: 0.8),
         elevation: 0,
-        height: 66,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(

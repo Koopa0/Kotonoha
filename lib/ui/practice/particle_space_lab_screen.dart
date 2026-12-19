@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
+import 'package:kotonoha/data/services/speech_playback_scope.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/conjugation/furigana_parser.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
@@ -66,7 +67,7 @@ class _ParticleSpaceLabScreenState extends State<ParticleSpaceLabScreen> {
       translationZh: '在咖啡廳喝咖啡。',
       whyZh: '「喝（飲みます）」是有動作的動詞，動作在哪裡進行，場所後面就用「で」。',
       contrastWrong: 'カフェに コーヒーを 飲みます。',
-      contrastNoteZh: '台灣學習者常因中文都是「在」而誤用「に」；記住：有動作＝舞台「で」。',
+      contrastNoteZh: '常因中文都是「在」而誤用「に」；記住：有動作＝舞台「で」。',
       quizPromptZh: '在咖啡廳「喝」咖啡（動作場所）',
     ),
     _ParticleScene(
@@ -121,7 +122,7 @@ class _ParticleSpaceLabScreenState extends State<ParticleSpaceLabScreen> {
 
   static const List<String> _quizChoices = ['で', 'に', 'へ', 'と'];
 
-  late final SpeechService _speech;
+  late final SpeechPlaybackScope _speechScope;
   int _sceneIndex = 0;
   bool _quizMode = false;
   String? _selectedAnswer;
@@ -130,21 +131,24 @@ class _ParticleSpaceLabScreenState extends State<ParticleSpaceLabScreen> {
   @override
   void initState() {
     super.initState();
-    _speech = context.read<SpeechService>();
+    _speechScope = SpeechPlaybackScope(context.read<SpeechService>());
   }
 
   @override
   void dispose() {
-    unawaited(_speech.stop());
+    unawaited(_speechScope.dispose());
     super.dispose();
   }
 
   Future<void> _speak(String markup) async {
     final speed = context.read<SettingsRepository>().settings.speechSpeed;
-    setState(() => _isSpeaking = true);
-    await _speech.setRate(speed.ttsRate);
-    await _speech.play(FuriganaParser.stripToWritten(markup));
-    if (mounted) setState(() => _isSpeaking = false);
+    await _speechScope.play(
+      FuriganaParser.stripToWritten(markup),
+      rate: speed.ttsRate,
+      onStateChanged: (speaking, _) {
+        if (mounted) setState(() => _isSpeaking = speaking);
+      },
+    );
   }
 
   Future<void> _toggleSpeed() async {
@@ -153,7 +157,6 @@ class _ParticleSpaceLabScreenState extends State<ParticleSpaceLabScreen> {
         ? SpeechSpeed.slow
         : SpeechSpeed.normal;
     await repo.update(repo.settings.copyWith(speechSpeed: next));
-    await _speech.setRate(next.ttsRate);
   }
 
   void _selectScene(int i) {
@@ -174,245 +177,272 @@ class _ParticleSpaceLabScreenState extends State<ParticleSpaceLabScreen> {
     final answered = _selectedAnswer != null;
     final correct = _selectedAnswer == scene.particle;
 
-    return WashiBackdrop(
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('に・で・へ・と 空間情境圖解'),
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilterChip(
-                label: Text(_quizMode ? '切換回圖解' : '遮住助詞測驗'),
-                selected: _quizMode,
-                onSelected: (v) => setState(() {
-                  _quizMode = v;
-                  _selectedAnswer = null;
-                }),
-              ),
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).pop(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: WashiBackdrop(
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('に・で・へ・と 空間情境圖解'),
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: FilterChip(
+                    label: Text(_quizMode ? '切換回圖解' : '遮住助詞測驗'),
+                    selected: _quizMode,
+                    onSelected: (v) => setState(() {
+                      _quizMode = v;
+                      _selectedAnswer = null;
+                    }),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        body: SafeArea(
-          child: EditorialColumn(
-            maxWidth: isWide ? 820 : 600,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 32),
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+            body: SafeArea(
+              child: EditorialColumn(
+                maxWidth: isWide ? 820 : 600,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(22, 14, 22, 32),
                   children: [
-                    for (var i = 0; i < _scenes.length; i++)
-                      ChoiceChip(
-                        label: Text(
-                          _quizMode
-                              ? '情境 ${i + 1}'
-                              : '${_scenes[i].particle} · ${_scenes[i].sceneTitleZh}',
-                        ),
-                        selected: i == _sceneIndex,
-                        onSelected: (_) => _selectScene(i),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < _scenes.length; i++)
+                          ChoiceChip(
+                            label: Text(
+                              _quizMode
+                                  ? '情境 ${i + 1}'
+                                  : '${_scenes[i].particle} · ${_scenes[i].sceneTitleZh}',
+                            ),
+                            selected: i == _sceneIndex,
+                            onSelected: (_) => _selectScene(i),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      height: 196,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: palette.hairline, width: 0.9),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  height: 196,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: palette.hairline, width: 0.9),
-                  ),
-                  child: CustomPaint(
-                    painter: _ParticleScenePainter(
-                      sceneId: scene.id,
-                      particleLabel: _quizMode && !answered
-                          ? '？'
-                          : scene.particle,
-                      primary: scheme.primary,
-                      accent: palette.komorebi,
-                      ink: scheme.onSurface,
-                      muted: scheme.onSurfaceVariant,
-                      hairline: palette.hairline,
+                      child: CustomPaint(
+                        painter: _ParticleScenePainter(
+                          sceneId: scene.id,
+                          particleLabel: _quizMode && !answered
+                              ? '？'
+                              : scene.particle,
+                          primary: scheme.primary,
+                          onPrimary: scheme.onPrimary,
+                          accent: palette.komorebi,
+                          ink: scheme.onSurface,
+                          muted: scheme.onSurfaceVariant,
+                          hairline: palette.hairline,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
                     ),
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                if (_quizMode) ...[
-                  Text(
-                    scene.quizPromptZh,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      for (final choice in _quizChoices) ...[
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: FilledButton.tonal(
-                              onPressed: answered
-                                  ? null
-                                  : () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _selectedAnswer = choice);
-                                    },
-                              style: FilledButton.styleFrom(
-                                minimumSize: const Size(0, 52),
-                                backgroundColor: answered
-                                    ? (choice == scene.particle
-                                          ? palette.successSoft
-                                          : (choice == _selectedAnswer
-                                                ? palette.errorSoft
-                                                : null))
-                                    : null,
+                    const SizedBox(height: 20),
+                    if (_quizMode) ...[
+                      Text(
+                        scene.quizPromptZh,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          for (final choice in _quizChoices) ...[
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                child: FilledButton.tonal(
+                                  onPressed: answered
+                                      ? null
+                                      : () {
+                                          HapticFeedback.selectionClick();
+                                          setState(
+                                            () => _selectedAnswer = choice,
+                                          );
+                                        },
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(0, 52),
+                                    disabledBackgroundColor: answered
+                                        ? (choice == scene.particle
+                                              ? palette.successSoft
+                                              : (choice == _selectedAnswer
+                                                    ? palette.errorSoft
+                                                    : null))
+                                        : null,
+                                    disabledForegroundColor: answered
+                                        ? (choice == scene.particle
+                                              ? palette.successTone
+                                              : (choice == _selectedAnswer
+                                                    ? palette.errorTone
+                                                    : null))
+                                        : null,
+                                  ),
+                                  child: Text(
+                                    choice,
+                                    style: KotonohaTheme.jpTextStyle(
+                                      context,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (answered) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          correct
+                              ? '答對了！這個場景用「${scene.particle}」（${scene.roleZh}）。'
+                              : '這裡應該用「${scene.particle}」（${scene.roleZh}）。',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: correct
+                                ? palette.successTone
+                                : palette.errorTone,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: () => _selectScene(
+                              (_sceneIndex + 1) % _scenes.length,
+                            ),
+                            child: const Text('下一個情境 →'),
+                          ),
+                        ),
+                      ],
+                    ],
+                    if (!_quizMode || answered) ...[
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                choice,
-                                style: KotonohaTheme.jpTextStyle(
-                                  context,
-                                  fontSize: 22,
+                                '${scene.particle} · ${scene.roleZh}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
+                                  color: scheme.onPrimaryContainer,
                                 ),
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          SpeakPillButton(
+                            onPlay: () =>
+                                unawaited(_speak(scene.sentenceMarkup)),
+                            speed: speed,
+                            onToggleSpeed: () => unawaited(_toggleSpeed()),
+                            isPlaying: _isSpeaking,
+                            label: '聽例句',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SelectionArea(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FuriganaText(
+                              scene.sentenceMarkup,
+                              fontSize: isWide ? 28 : 24,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              scene.translationZh,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ],
-                  ),
-                  if (answered) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      correct
-                          ? '答對了！這個場景用「${scene.particle}」（${scene.roleZh}）。'
-                          : '這裡應該用「${scene.particle}」（${scene.roleZh}）。',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: correct
-                            ? palette.successTone
-                            : palette.errorTone,
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton(
-                        onPressed: () =>
-                            _selectScene((_sceneIndex + 1) % _scenes.length),
-                        child: const Text('下一個情境 →'),
+                      const SizedBox(height: 16),
+                      Text(
+                        scene.whyZh,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.65,
+                          color: scheme.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
-                ],
-                if (!_quizMode || answered) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
+                      const SizedBox(height: 14),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: scheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
+                          color: palette.warningSoft.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(
-                          '${scene.particle} · ${scene.roleZh}',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onPrimaryContainer,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '常見誤用對照',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: palette.warningTone,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '✕ ${scene.contrastWrong}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: palette.errorTone,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              scene.contrastNoteZh,
+                              style: TextStyle(
+                                fontSize: 13,
+                                height: 1.5,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const Spacer(),
-                      SpeakPillButton(
-                        onPlay: () => unawaited(_speak(scene.sentenceMarkup)),
-                        speed: speed,
-                        onToggleSpeed: () => unawaited(_toggleSpeed()),
-                        isPlaying: _isSpeaking,
-                        label: '聽例句',
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  SelectionArea(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FuriganaText(
-                          scene.sentenceMarkup,
-                          fontSize: isWide ? 28 : 24,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          scene.translationZh,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    scene.whyZh,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      height: 1.65,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: palette.warningSoft.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '常見誤用對照',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: palette.warningTone,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '✕ ${scene.contrastWrong}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: palette.errorTone,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          scene.contrastNoteZh,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.5,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -426,6 +456,7 @@ class _ParticleScenePainter extends CustomPainter {
     required this.sceneId,
     required this.particleLabel,
     required this.primary,
+    required this.onPrimary,
     required this.accent,
     required this.ink,
     required this.muted,
@@ -435,6 +466,7 @@ class _ParticleScenePainter extends CustomPainter {
   final String sceneId;
   final String particleLabel;
   final Color primary;
+  final Color onPrimary;
   final Color accent;
   final Color ink;
   final Color muted;
@@ -579,8 +611,8 @@ class _ParticleScenePainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: particleLabel,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: onPrimary,
           fontSize: 19,
           fontWeight: FontWeight.w800,
         ),
@@ -597,5 +629,10 @@ class _ParticleScenePainter extends CustomPainter {
   bool shouldRepaint(_ParticleScenePainter old) =>
       old.sceneId != sceneId ||
       old.particleLabel != particleLabel ||
-      old.primary != primary;
+      old.primary != primary ||
+      old.onPrimary != onPrimary ||
+      old.accent != accent ||
+      old.ink != ink ||
+      old.muted != muted ||
+      old.hairline != hairline;
 }

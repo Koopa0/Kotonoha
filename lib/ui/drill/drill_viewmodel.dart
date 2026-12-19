@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Koopa
 // SPDX-License-Identifier: MIT
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:kotonoha/data/repositories/settings_repository.dart';
 import 'package:kotonoha/data/repositories/study_progress_repository.dart';
+import 'package:kotonoha/data/services/speech_playback_scope.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
 import 'package:kotonoha/domain/conjugation/kana_normalizer.dart';
 import 'package:kotonoha/domain/models/app_settings.dart';
@@ -22,11 +25,12 @@ class DrillViewModel extends ChangeNotifier {
     required StudyProgressRepository progress,
     required SettingsRepository settings,
     required SpeechService speech,
+    this._pitfallAliases = const {},
     DateTime Function()? clock,
   }) : _plan = plan,
        _progressRepo = progress,
        _settings = settings,
-       _speechService = speech,
+       _speechScope = SpeechPlaybackScope(speech),
        _clock = clock ?? DateTime.now,
        _queue = List<DrillItem>.of(plan.items),
        _typingMode = settings.settings.preferTypingForConjugation,
@@ -39,7 +43,8 @@ class DrillViewModel extends ChangeNotifier {
   final DrillSessionPlan _plan;
   final StudyProgressRepository _progressRepo;
   final SettingsRepository _settings;
-  final SpeechService _speechService;
+  final SpeechPlaybackScope _speechScope;
+  final Map<String, String> _pitfallAliases;
   final DateTime Function() _clock;
 
   final List<DrillItem> _queue;
@@ -188,7 +193,7 @@ class DrillViewModel extends ChangeNotifier {
   Future<void> toggleQuietMode() async {
     _quietMode = !_quietMode;
     if (_quietMode) {
-      await _speechService.stop();
+      await _speechScope.stop();
       _isSpeaking = false;
       if (currentItem is ListenDrill) {
         _transcriptRevealed = true;
@@ -228,7 +233,6 @@ class DrillViewModel extends ChangeNotifier {
         ? SpeechSpeed.slow
         : SpeechSpeed.normal;
     await _settings.update(_settings.settings.copyWith(speechSpeed: nextSpeed));
-    await _speechService.setRate(nextSpeed.ttsRate);
     _notify();
   }
 
@@ -240,17 +244,21 @@ class DrillViewModel extends ChangeNotifier {
       _notify();
       return;
     }
-    _isSpeaking = true;
-    _notify();
-    await _speechService.setRate(speechSpeed.ttsRate);
-    final result = await _speechService.play(item.ttsText);
-    if (_disposed) return;
-    _isSpeaking = false;
-    _lastPlaybackResult = result;
-    if (result == SpeechPlaybackResult.played) {
-      _audioConfirmedPlayed = true;
-    }
-    _notify();
+    await _speechScope.play(
+      item.ttsText,
+      rate: speechSpeed.ttsRate,
+      isCancelled: () => _quietMode || _disposed,
+      onStateChanged: (speaking, result) {
+        _isSpeaking = speaking;
+        if (result != null) {
+          _lastPlaybackResult = result;
+          if (result == SpeechPlaybackResult.played) {
+            _audioConfirmedPlayed = true;
+          }
+        }
+        _notify();
+      },
+    );
   }
 
   /// Answer a multiple-choice item (ParticleDrill, ConjugationDrill, ListenDrill, ErrorDebugDrill step 2).
@@ -432,6 +440,7 @@ class DrillViewModel extends ChangeNotifier {
         progress: _progressRepo.progress,
         outcome: outcome,
         now: now,
+        pitfallAliases: _pitfallAliases,
       );
       await _progressRepo.saveProgress(nextProgress);
 
@@ -466,6 +475,7 @@ class DrillViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_speechScope.dispose());
     super.dispose();
   }
 }

@@ -15,6 +15,7 @@ abstract final class MasteryScheduler {
     required StudyProgress progress,
     required DrillOutcome outcome,
     required DateTime now,
+    Map<String, String> pitfallAliases = const {},
   }) {
     // Never penalize or inflate SRS when a listening drill could not play audio.
     if (!outcome.countsForMastery) {
@@ -66,9 +67,23 @@ abstract final class MasteryScheduler {
     }
 
     // Track root-cause pitfall tags so Diagnostics can surface recurring traps.
+    // Fold any legacy persisted aliases onto the canonical key so upgraded
+    // learners can actually clear old mistakes via canonical drills.
     final nextPitfalls = Map<String, int>.of(progress.pitfallCounts);
-    final tag = outcome.pitfallTag;
-    if (tag != null && tag.isNotEmpty) {
+    final rawTag = outcome.pitfallTag;
+    if (rawTag != null && rawTag.isNotEmpty) {
+      final tag = pitfallAliases[rawTag] ?? rawTag;
+      if (pitfallAliases.isNotEmpty) {
+        final legacyKeys = nextPitfalls.keys
+            .where((k) => k != tag && pitfallAliases[k] == tag)
+            .toList(growable: false);
+        for (final legacy in legacyKeys) {
+          final carried = nextPitfalls.remove(legacy) ?? 0;
+          if (carried > 0) {
+            nextPitfalls[tag] = (nextPitfalls[tag] ?? 0) + carried;
+          }
+        }
+      }
       if (!outcome.correct) {
         nextPitfalls[tag] = (nextPitfalls[tag] ?? 0) + 1;
       } else if (nextPitfalls.containsKey(tag)) {
@@ -135,10 +150,13 @@ abstract final class MasteryScheduler {
       );
     }
 
-    // Correct, but hesitated or peeked at furigana hint -> shorter interval.
+    // Correct, but hesitated or peeked at furigana hint -> shorten interval
+    // proportionally without collapsing mastered level 4-5 skills to 2 days.
     if (outcome.hesitated || outcome.usedHint) {
       final nextLevel = current.level == 0 ? 1 : current.level;
-      final nextInterval = current.intervalDays <= 1 ? 1 : 2;
+      final nextInterval = current.intervalDays <= 1
+          ? 1
+          : (current.intervalDays * 0.5).round().clamp(2, 21);
       return MasteryRecord(
         skillId: current.skillId,
         level: nextLevel,
@@ -153,8 +171,8 @@ abstract final class MasteryScheduler {
     }
 
     // Clean, confident recall.
-    // Prevent same-day cramming from promoting past level 2, while preserving
-    // any already-earned cross-day mastery level (>= 3) and interval.
+    // Prevent same-day cramming from promoting past level 2 or double-bumping
+    // ease, while preserving any already-earned cross-day mastery level (>= 2).
     final sameCalendarDay =
         current.totalAttempts > 0 &&
         StudyProgress.dateKeyOf(current.lastReviewedAt) ==
@@ -164,7 +182,7 @@ abstract final class MasteryScheduler {
     final nextLevel = preserveEarnedSameDay
         ? current.level
         : (sameCalendarDay && rawNext > 2 ? 2 : rawNext);
-    final nextEase = preserveEarnedSameDay
+    final nextEase = sameCalendarDay
         ? current.ease
         : (current.ease + 0.08).clamp(1.3, 3.0);
     final baseDays = _levelIntervals[nextLevel];

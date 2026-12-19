@@ -7,7 +7,7 @@ All seven README screenshots are captured in a single unified **Celadon Washi Li
 | File | Screen |
 | --- | --- |
 | `01-today.png` | 今日 — 4-pillar mobile home, live Japanese example, study & warm-up CTAs |
-| `02-learn.png` | 預習學習卡 — example-first grammar card, furigana audio, Taiwan-learner tips |
+| `02-learn.png` | 預習學習卡 — example-first grammar card, furigana audio, common pitfalls |
 | `03-drill.png` | 主動練習 — two-zone thumb dock, baseline-aligned furigana, Quiet/Audio toggle |
 | `04-course.png` | 課程路線 — J1–J4 29 units with read-only status badges and offline reverse search |
 

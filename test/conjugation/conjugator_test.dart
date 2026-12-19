@@ -252,6 +252,12 @@ void main() {
       expect(KanaNormalizer.romajiToHiragana('kawanai'), 'かわない');
       expect(KanaNormalizer.romajiToHiragana('konakatta'), 'こなかった');
       expect(KanaNormalizer.romajiToHiragana('tabesaserareru'), 'たべさせられる');
+      expect(KanaNormalizer.romajiToHiragana('konnichiwa'), 'こんにちわ');
+      expect(KanaNormalizer.romajiToHiragana('minna'), 'みんな');
+      expect(KanaNormalizer.normalize('hon o'), 'ほんお');
+      expect(KanaNormalizer.romajiToHiragana('xtsu'), 'っ');
+      expect(KanaNormalizer.romajiToHiragana('fa'), 'ふぁ');
+      expect(KanaNormalizer.romajiToHiragana('she'), 'しぇ');
       expect(KanaNormalizer.matchesAny('itte', ['行って', 'いって']), isTrue);
     });
 
@@ -277,6 +283,44 @@ void main() {
             unitId: 'j3-l14',
             unitOrder: 14,
           ),
+          LexiconEntry(
+            id: 'v-iku',
+            written: '行く',
+            reading: 'いく',
+            meaningZh: '去',
+            wordClass: WordClass.godan,
+            unitId: 'j1-l05',
+            unitOrder: 5,
+            isIrregularIku: true,
+          ),
+          LexiconEntry(
+            id: 'a-shizuka',
+            written: '静か',
+            reading: 'しずか',
+            meaningZh: '安靜',
+            wordClass: WordClass.naAdjective,
+            unitId: 'j2-l08',
+            unitOrder: 8,
+          ),
+          LexiconEntry(
+            id: 'a-takai',
+            written: '高い',
+            reading: 'たかい',
+            meaningZh: '貴／高',
+            wordClass: WordClass.iAdjective,
+            unitId: 'j2-l08',
+            unitOrder: 8,
+          ),
+          LexiconEntry(
+            id: 'a-ii',
+            written: 'いい',
+            reading: 'いい',
+            meaningZh: '好',
+            wordClass: WordClass.iAdjective,
+            unitId: 'j2-l08',
+            unitOrder: 8,
+            isIrregularIi: true,
+          ),
         ];
         final index = Conjugator.buildReverseIndex(entries);
 
@@ -289,6 +333,39 @@ void main() {
         expect(matasaremashita, isNotNull);
         expect(matasaremashita!.first.entry.id, 'v-matsu');
         expect(matasaremashita.first.form, ConjugationForm.causativePassive);
+
+        final teKudasai = Conjugator.lookupReverse(index, '食べて下さい');
+        expect(teKudasai, isEmpty);
+        final teKudasaiKana = Conjugator.lookupReverse(index, '食べてください');
+        expect(teKudasaiKana, isNotEmpty);
+        expect(teKudasaiKana.first.entry.id, 'v-taberu');
+        expect(teKudasaiKana.first.formLabelZh, 'てください');
+
+        final derivedTeImasu = Conjugator.lookupReverse(index, '待たされています');
+        expect(derivedTeImasu, isNotEmpty);
+        expect(derivedTeImasu.first.entry.id, 'v-matsu');
+        expect(derivedTeImasu.first.form, ConjugationForm.causativePassive);
+
+        expect(
+          Conjugator.lookupReverse(index, '行ったことがあります').first.entry.id,
+          'v-iku',
+        );
+        expect(
+          Conjugator.lookupReverse(index, '食べたら').first.entry.id,
+          'v-taberu',
+        );
+        expect(
+          Conjugator.lookupReverse(index, '静かではありません').first.entry.id,
+          'a-shizuka',
+        );
+        expect(
+          Conjugator.lookupReverse(index, '高くありません').first.entry.id,
+          'a-takai',
+        );
+        expect(
+          Conjugator.lookupReverse(index, 'よくありません').first.entry.id,
+          'a-ii',
+        );
       },
     );
   });

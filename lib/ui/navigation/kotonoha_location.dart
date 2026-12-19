@@ -38,16 +38,15 @@ class KotonohaLocation {
         .where((s) => s.isNotEmpty)
         .toList(growable: false);
     if (segments.isEmpty) return const KotonohaLocation.today();
-    return switch (segments.first.toLowerCase()) {
-      'today' => const KotonohaLocation.today(),
-      'course' => KotonohaLocation(
+    return switch ([segments.first.toLowerCase(), ...segments.skip(1)]) {
+      ['today', ...] => const KotonohaLocation.today(),
+      ['course', final unitCode, ...] => KotonohaLocation(
         tab: AppTab.course,
-        courseUnitCode: segments.length > 1
-            ? Uri.decodeComponent(segments[1]).toUpperCase()
-            : null,
+        courseUnitCode: unitCode.toUpperCase(),
       ),
-      'practice' => const KotonohaLocation(tab: AppTab.practice),
-      'progress' => const KotonohaLocation(tab: AppTab.progress),
+      ['course'] => const KotonohaLocation(tab: AppTab.course),
+      ['practice', ...] => const KotonohaLocation(tab: AppTab.practice),
+      ['progress', ...] => const KotonohaLocation(tab: AppTab.progress),
       _ => const KotonohaLocation.today(),
     };
   }
@@ -59,9 +58,9 @@ class KotonohaLocation {
     if (tab == AppTab.course &&
         courseUnitCode != null &&
         courseUnitCode!.isNotEmpty) {
-      return Uri(path: '/course/${Uri.encodeComponent(courseUnitCode!)}');
+      return Uri(pathSegments: ['', 'course', courseUnitCode!]);
     }
-    return Uri(path: '/${tab.segment}');
+    return Uri(pathSegments: ['', tab.segment]);
   }
 
   @override

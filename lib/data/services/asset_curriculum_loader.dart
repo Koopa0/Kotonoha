@@ -13,11 +13,15 @@ class CurriculumBundle {
     required this.books,
     required this.units,
     required this.lexicon,
+    this.pitfallLabels = const {},
+    this.pitfallAliases = const {},
   });
 
   final List<Book> books;
   final List<LessonUnit> units;
   final List<LexiconEntry> lexicon;
+  final Map<String, String> pitfallLabels;
+  final Map<String, String> pitfallAliases;
 }
 
 /// Abstract loader seam so tests can supply curriculum data without Flutter
@@ -26,7 +30,8 @@ abstract class CurriculumLoader {
   Future<CurriculumBundle> load();
 }
 
-/// Loads the bundled J1–J4 JSON curriculum and conjugation lexicon from assets.
+/// Loads the bundled J1–J4 JSON curriculum, pitfall registry, and conjugation
+/// lexicon from assets.
 class AssetCurriculumLoader implements CurriculumLoader {
   AssetCurriculumLoader({AssetBundle? bundle}) : _bundle = bundle ?? rootBundle;
 
@@ -39,6 +44,7 @@ class AssetCurriculumLoader implements CurriculumLoader {
   ];
   static const String lexiconAsset =
       'assets/curriculum/conjugation_lexicon.json';
+  static const String pitfallsAsset = 'assets/curriculum/pitfalls.json';
 
   final AssetBundle _bundle;
 
@@ -71,10 +77,33 @@ class AssetCurriculumLoader implements CurriculumLoader {
         .map(LexiconEntry.fromJson)
         .toList(growable: false);
 
+    final pitfallDoc = jsonDecode(
+      await _bundle.loadString(pitfallsAsset),
+    ) as Map<String, Object?>;
+    final pitfallLabels = <String, String>{};
+    final pitfallAliases = <String, String>{};
+    final rawPitfalls = (pitfallDoc['pitfalls']! as List<Object?>)
+        .cast<Map<String, Object?>>();
+    for (final row in rawPitfalls) {
+      final id = row['id']! as String;
+      final labelZh = row['labelZh']! as String;
+      pitfallLabels[id] = labelZh;
+      final aliases = row['legacyAliases'];
+      if (aliases is List<Object?>) {
+        for (final alias in aliases) {
+          if (alias is String && alias.isNotEmpty) {
+            pitfallAliases[alias] = id;
+          }
+        }
+      }
+    }
+
     return CurriculumBundle(
       books: List<Book>.unmodifiable(books),
       units: List<LessonUnit>.unmodifiable(units),
       lexicon: List<LexiconEntry>.unmodifiable(lexicon),
+      pitfallLabels: Map<String, String>.unmodifiable(pitfallLabels),
+      pitfallAliases: Map<String, String>.unmodifiable(pitfallAliases),
     );
   }
 }

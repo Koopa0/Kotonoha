@@ -20,7 +20,7 @@ import 'package:kotonoha/ui/widgets/furigana_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// 1-page Grammar Skeleton Card, Taiwan pitfalls, NotebookLM link, and drill CTA.
+/// 1-page Grammar Skeleton Card, common pitfalls, NotebookLM link, and drill CTA.
 class UnitDetailSheet extends StatelessWidget {
   const UnitDetailSheet({required this.unit, super.key});
 
@@ -42,10 +42,15 @@ class UnitDetailSheet extends StatelessWidget {
       maxChildSize: 0.94,
       minChildSize: 0.55,
       snapSizes: const [0.62, 0.85, 0.94],
-      builder: (context, scrollController) => UnitDetailContent(
-        unit: unit,
-        scrollController: scrollController,
-        popBeforeNavigate: true,
+      builder: (context, scrollController) => ScaffoldMessenger(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: UnitDetailContent(
+            unit: unit,
+            scrollController: scrollController,
+            popBeforeNavigate: true,
+          ),
+        ),
       ),
     );
   }
@@ -264,7 +269,7 @@ class UnitDetailContent extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 16),
-              const _SectionLabel(label: '台灣學習者避坑提醒'),
+              const _SectionLabel(label: '常見避坑提醒'),
               const SizedBox(height: 8),
               for (final pit in unit.skeleton.pitfalls)
                 Padding(
@@ -389,6 +394,16 @@ class UnitDetailContent extends StatelessWidget {
                                     .where((d) => d is! ListenDrill)
                                     .toList(growable: false)
                               : unit.drills;
+                          if (filtered.isEmpty) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                const SnackBar(
+                                  content: Text('目前為安靜模式，這課只含聽力題。關閉安靜模式即可開始。'),
+                                ),
+                              );
+                            return;
+                          }
                           final plan = DrillSessionPlan(
                             kind: SessionKind.unitPractice,
                             title: '${unit.code} 全課測驗',
@@ -399,7 +414,11 @@ class UnitDetailContent extends StatelessWidget {
                           if (popBeforeNavigate) nav.pop();
                           unawaited(nav.push(DrillScreen.route(plan)));
                         },
-                        child: Text('全課測驗 (${unit.drills.length})'),
+                        child: Text(
+                          quietMode
+                              ? '全課測驗 (${unit.drills.where((d) => d is! ListenDrill).length})'
+                              : '全課測驗 (${unit.drills.length})',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

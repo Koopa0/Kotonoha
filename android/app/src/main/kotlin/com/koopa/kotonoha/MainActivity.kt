@@ -8,14 +8,27 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private lateinit var snapshotSaf: SnapshotSafStore
+    private var snapshotChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         snapshotSaf = SnapshotSafStore.attach(this)
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            SnapshotSafStore.CHANNEL,
-        ).setMethodCallHandler(snapshotSaf)
+        val channel =
+            MethodChannel(
+                flutterEngine.dartExecutor.binaryMessenger,
+                SnapshotSafStore.CHANNEL,
+            )
+        channel.setMethodCallHandler(snapshotSaf)
+        snapshotChannel = channel
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        snapshotChannel?.setMethodCallHandler(null)
+        snapshotChannel = null
+        if (::snapshotSaf.isInitialized) {
+            snapshotSaf.release()
+        }
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onActivityResult(

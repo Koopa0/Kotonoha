@@ -35,6 +35,9 @@ class FakeTtsClient implements TtsClient {
 
   @override
   Future<void> setSpeechRate(double rate) async {}
+
+  @override
+  Future<bool> ensureLanguageReady() async => true;
 }
 
 /// Scripted listen-first service for widget tests. Each [play] consumes the

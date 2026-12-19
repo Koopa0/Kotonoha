@@ -3,7 +3,8 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Outcome of one playback attempt. A completed [SpeechService.speak] future
@@ -58,12 +59,38 @@ abstract class TtsClient {
   Future<Object?> speak(String text);
   Future<void> stop();
   Future<void> setSpeechRate(double rate) async {}
+
+  /// Returns `false` if the target language voice is provably absent at
+  /// playback time (used on Web where `speechSynthesis` voices load lazily).
+  Future<bool> ensureLanguageReady() async => true;
 }
 
 /// Default implementation backed by the platform's TTS engine (Google TTS on
-/// Android, system voices on macOS, SpeechSynthesis on web), set to Japanese.
+/// Android, AVSpeechSynthesizer on iOS/macOS, SpeechSynthesis on web), set to Japanese.
 class FlutterTtsSpeechService implements SpeechService {
   FlutterTtsSpeechService({required this.client, required this.ready});
+
+  /// Maps Kotonoha's native `0.48` normal / `0.34` slow scale onto Web Speech
+  /// (`SpeechSynthesisUtterance.rate`, where `1.0` is normal pace).
+  static double scaleRateForPlatform(double rate, {required bool isWeb}) {
+    if (!isWeb) return rate;
+    final scaled = (rate / 0.48).clamp(0.5, 1.6);
+    return (scaled * 100).round() / 100;
+  }
+
+  /// Checks whether a `flutter_tts.getVoices` payload contains any `ja*` voice.
+  static bool containsJapaneseVoice(Object? voices) {
+    if (voices is! List) return false;
+    for (final entry in voices) {
+      if (entry is Map) {
+        final locale = entry['locale'] ?? entry['lang'];
+        if (locale is String && locale.toLowerCase().startsWith('ja')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   final TtsClient client;
   final bool ready;
@@ -74,6 +101,18 @@ class FlutterTtsSpeechService implements SpeechService {
     final tts = FlutterTts();
     var ready = false;
     try {
+      // On iOS, opt into playback audio category so the hardware mute switch
+      // does not silence listening drills.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        try {
+          await tts.setSharedInstance(true);
+          await tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
+            IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+          ], IosTextToSpeechAudioMode.spokenAudio);
+        } catch (_) {
+          // Ignore on simulators or engines that disallow audio-session overrides.
+        }
+      }
       // On Android, prefer Google's engine — it has the best ja-JP voice.
       try {
         final engines = (await tts.getEngines) as List?;
@@ -84,7 +123,7 @@ class FlutterTtsSpeechService implements SpeechService {
         // getEngines/setEngine unsupported on this platform — ignore.
       }
       final language = await tts.setLanguage('ja-JP');
-      await tts.setSpeechRate(0.5); // natural pace
+      await tts.setSpeechRate(scaleRateForPlatform(0.48, isWeb: kIsWeb));
       await tts.setPitch(1.0);
       // On Web, flutter_tts_web leaves its completion completer unresolved on
       // onError/cancel; keep awaitSpeakCompletion off so play() never hangs.
@@ -94,8 +133,23 @@ class FlutterTtsSpeechService implements SpeechService {
         } catch (_) {
           // Some engines do not support completion awaiting.
         }
+        ready = _acceptedLanguage(language);
+      } else {
+        // On Web, flutter_tts_web unconditionally returns 1 from setLanguage
+        // even with zero Japanese voices installed. Inspect real voices; if the
+        // browser hasn't loaded any voices yet, stay optimistically ready and
+        // re-verify in FlutterTtsClient.ensureLanguageReady() before speaking.
+        try {
+          final voices = await tts.getVoices;
+          if (voices is List && voices.isNotEmpty) {
+            ready = containsJapaneseVoice(voices);
+          } else {
+            ready = true;
+          }
+        } catch (_) {
+          ready = false;
+        }
       }
-      ready = _acceptedLanguage(language);
     } catch (_) {
       ready = false;
     }
@@ -122,6 +176,16 @@ class FlutterTtsSpeechService implements SpeechService {
     } catch (_) {}
     if (token != _token) {
       _settle(pending, SpeechPlaybackResult.interrupted);
+      return pending.future;
+    }
+
+    final languageOk = await client.ensureLanguageReady();
+    if (token != _token) {
+      _settle(pending, SpeechPlaybackResult.interrupted);
+      return pending.future;
+    }
+    if (!languageOk) {
+      _settle(pending, SpeechPlaybackResult.unavailable);
       return pending.future;
     }
 
@@ -229,12 +293,25 @@ class FlutterTtsClient implements TtsClient {
   final FlutterTts _tts;
   final bool _isWeb;
   Completer<Object?>? _webPlayback;
+  int _webSpeakId = 0;
 
-  void _finishWebPlayback(Object? outcome) {
+  void _finishWebPlayback(Object? outcome, {int? speakId}) {
+    if (speakId != null && speakId != _webSpeakId) return;
     final pending = _webPlayback;
     _webPlayback = null;
     if (pending != null && !pending.isCompleted) {
       pending.complete(outcome);
+    }
+  }
+
+  @override
+  Future<bool> ensureLanguageReady() async {
+    if (!_isWeb) return true;
+    try {
+      final voices = await _tts.getVoices;
+      return FlutterTtsSpeechService.containsJapaneseVoice(voices);
+    } catch (_) {
+      return false;
     }
   }
 
@@ -244,18 +321,24 @@ class FlutterTtsClient implements TtsClient {
       return _tts.speak(text);
     }
     _finishWebPlayback(0);
+    final speakId = ++_webSpeakId;
     // Browser speechSynthesis voices often load asynchronously after page
     // init; re-bind ja-JP right before speaking so a Japanese voice is used.
     try {
       await _tts.setLanguage('ja-JP');
     } catch (_) {}
+    if (speakId != _webSpeakId) return 0;
 
     final playback = Completer<Object?>();
     _webPlayback = playback;
     try {
       final immediate = await _tts.speak(text);
+      if (speakId != _webSpeakId) {
+        _finishWebPlayback(0, speakId: speakId);
+        return 0;
+      }
       if (immediate == 0 || immediate == false) {
-        _finishWebPlayback(0);
+        _finishWebPlayback(0, speakId: speakId);
         return 0;
       }
       return await playback.future.timeout(
@@ -268,7 +351,7 @@ class FlutterTtsClient implements TtsClient {
         },
       );
     } catch (_) {
-      _finishWebPlayback(0);
+      _finishWebPlayback(0, speakId: speakId);
       return 0;
     }
   }
@@ -276,13 +359,16 @@ class FlutterTtsClient implements TtsClient {
   @override
   Future<void> stop() async {
     if (_isWeb) {
+      _webSpeakId++;
       _finishWebPlayback(0);
     }
     await _tts.stop();
   }
 
   @override
-  Future<void> setSpeechRate(double rate) => _tts.setSpeechRate(rate);
+  Future<void> setSpeechRate(double rate) => _tts.setSpeechRate(
+    FlutterTtsSpeechService.scaleRateForPlatform(rate, isWeb: _isWeb),
+  );
 }
 
 /// A no-op speech service for tests and environments without TTS.

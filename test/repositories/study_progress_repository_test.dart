@@ -90,4 +90,105 @@ void main() {
     expect((daily! as ConjugationDrill).targetForm, ConjugationForm.masu);
     expect(repo.drillById('sprint-unknown-te-0'), isNull);
   });
+
+  test('StudyProgressRepository serializes concurrent writes and quarantines corrupt JSON', () async {
+    final prefs = FakePreferencesService();
+    prefs.seed(LocalStudyProgressRepository.storageKey, '{corrupt-raw');
+    final repo = await LocalStudyProgressRepository.load(prefs, now: now);
+    expect(repo.recoveredFromCorruptData, isTrue);
+    expect(
+      prefs.readString(LocalStudyProgressRepository.corruptBackupKey),
+      '{corrupt-raw',
+    );
+    repo.dismissCorruptDataWarning();
+    expect(repo.recoveredFromCorruptData, isFalse);
+
+    // Rapid back-to-back writes must never overlap on disk and must end with
+    // the latest revision persisted.
+    final gate = PlatformGate();
+    prefs.writeGates[LocalStudyProgressRepository.storageKey] = gate;
+    final first = repo.setUnitStatus('j1-l02', UnitStatus.studying, now);
+    await gate.entered;
+    final second = repo.setUnitStatus('j1-l03', UnitStatus.completed, now);
+    gate.release();
+    prefs.writeGates.remove(LocalStudyProgressRepository.storageKey);
+
+    expect(await first, isTrue);
+    expect(await second, isTrue);
+    expect(prefs.sawOverlap, isFalse);
+
+    final reloaded = await LocalStudyProgressRepository.load(
+      FakePreferencesService.restarted(prefs),
+      now: now,
+    );
+    expect(reloaded.progress.statusOf('j1-l03'), UnitStatus.completed);
+    expect(reloaded.recoveredFromCorruptData, isFalse);
+  });
+
+  test('SettingsRepository quarantines corrupt JSON, serializes writes, and waits for reload on retry', () async {
+    final prefs = FakePreferencesService();
+    prefs.seed(LocalSettingsRepository.storageKey, '{bad-settings');
+    final repo = await LocalSettingsRepository.load(prefs);
+    expect(repo.settings.theme, AppThemePreference.system);
+    expect(
+      prefs.readString(LocalSettingsRepository.corruptBackupKey),
+      '{bad-settings',
+    );
+
+    // Concurrent updates serialize without overlap and persist the latest edit.
+    final writeGate = PlatformGate();
+    prefs.writeGates[LocalSettingsRepository.storageKey] = writeGate;
+    final first = repo.update(
+      repo.settings.copyWith(theme: AppThemePreference.light),
+    );
+    await writeGate.entered;
+    final second = repo.update(
+      repo.settings.copyWith(theme: AppThemePreference.dark),
+    );
+    writeGate.release();
+    prefs.writeGates.remove(LocalSettingsRepository.storageKey);
+
+    expect(await first, isTrue);
+    expect(await second, isTrue);
+    expect(prefs.sawOverlap, isFalse);
+    expect(
+      (await LocalSettingsRepository.load(
+        FakePreferencesService.restarted(prefs),
+      )).settings.theme,
+      AppThemePreference.dark,
+    );
+
+    // retrySave() called during a failed write's reload() must wait for reload
+    // to finish before starting its retry, then persist cleanly.
+    final reloadGate = PlatformGate();
+    prefs.reloadGate = reloadGate;
+    prefs.failWriteOnAttempt[LocalSettingsRepository.storageKey] = {3};
+    final failed = repo.update(
+      repo.settings.copyWith(speechSpeed: SpeechSpeed.slow),
+    );
+    await reloadGate.entered;
+
+    final retry = repo.retrySave();
+    await Future<void>.delayed(Duration.zero);
+    // Retry must not have written over durable storage before reload finishes.
+    expect(
+      (await LocalSettingsRepository.load(
+        FakePreferencesService.restarted(prefs),
+      )).settings.speechSpeed,
+      SpeechSpeed.normal,
+    );
+
+    reloadGate.release();
+    prefs.reloadGate = null;
+
+    expect(await failed, isFalse);
+    expect(await retry, isTrue);
+    expect(repo.hasPendingSaveError, isFalse);
+    expect(
+      (await LocalSettingsRepository.load(
+        FakePreferencesService.restarted(prefs),
+      )).settings.speechSpeed,
+      SpeechSpeed.slow,
+    );
+  });
 }

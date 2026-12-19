@@ -31,6 +31,7 @@ class TodayState {
     required this.weeklyActivity,
     required this.topPitfall,
     required this.hasSaveError,
+    this.recoveredFromCorruptData = false,
   });
 
   final String greetingJp;
@@ -51,9 +52,10 @@ class TodayState {
   /// 7 booleans ordered oldest -> today (lights up on drills OR learn cards).
   final List<bool> weeklyActivity;
 
-  /// Most frequent recurring Taiwan-learner pitfall, if any.
+  /// Most frequent recurring pitfall, if any.
   final PitfallStat? topPitfall;
   final bool hasSaveError;
+  final bool recoveredFromCorruptData;
 }
 
 /// ViewModel for the Today home tab.
@@ -90,6 +92,9 @@ class TodayViewModel extends ChangeNotifier {
       units: _curriculumRepo.units,
       progress: p,
       now: now,
+      pitfallLabels: _curriculumRepo.pitfallLabels,
+      pitfallAliases: _curriculumRepo.pitfallAliases,
+      drillExists: (id) => _curriculumRepo.drillById(id) != null,
     );
     final studying = _curriculumRepo.units
         .where((u) => p.statusOf(u.id) == UnitStatus.studying)
@@ -133,12 +138,13 @@ class TodayViewModel extends ChangeNotifier {
     }
 
     final (greetingJp, greetingZh) = _greetingForHour(now.hour);
-    final todayDate = DateTime(now.year, now.month, now.day);
     final weekly = List<bool>.generate(7, (offset) {
-      final day = todayDate.subtract(Duration(days: 6 - offset));
+      final day = DateTime(now.year, now.month, now.day - (6 - offset));
       final key = StudyProgress.dateKeyOf(day);
       return p.dailyActivity[key]?.hasActivity ?? false;
     }, growable: false);
+
+    final settingsSaveError = _settingsRepo?.hasPendingSaveError ?? false;
 
     return TodayState(
       greetingJp: greetingJp,
@@ -155,7 +161,8 @@ class TodayViewModel extends ChangeNotifier {
       quietMode: s.quietMode,
       weeklyActivity: weekly,
       topPitfall: diag.pitfallStats.isEmpty ? null : diag.pitfallStats.first,
-      hasSaveError: _progressRepo.hasPendingSaveError,
+      hasSaveError: _progressRepo.hasPendingSaveError || settingsSaveError,
+      recoveredFromCorruptData: _progressRepo.recoveredFromCorruptData,
     );
   }
 
@@ -200,41 +207,14 @@ class TodayViewModel extends ChangeNotifier {
     );
   }
 
-  /// Targeted 3-question drill focusing on a recurring Taiwan-learner pitfall.
-  DrillSessionPlan composePitfallSession(PitfallStat pitfall) {
-    final quiet = _settings.quietMode;
-    final matching = <DrillItem>[];
-    for (final unit in _curriculumRepo.units) {
-      for (final drill in unit.drills) {
-        if (drill.pitfallTag != pitfall.tag) continue;
-        if (quiet && drill is ListenDrill) continue;
-        matching.add(drill);
-      }
-    }
-    // If the pitfall only has 1-2 tagged drills, supplement from the same grammar point.
-    if (matching.length < 3 && matching.isNotEmpty) {
-      final gpIds = matching.map((d) => d.grammarPointId).toSet();
-      final seenIds = matching.map((d) => d.id).toSet();
-      for (final unit in _curriculumRepo.units) {
-        for (final drill in unit.drills) {
-          if (seenIds.contains(drill.id)) continue;
-          if (!gpIds.contains(drill.grammarPointId)) continue;
-          if (quiet && drill is ListenDrill) continue;
-          matching.add(drill);
-          seenIds.add(drill.id);
-          if (matching.length >= 3) break;
-        }
-        if (matching.length >= 3) break;
-      }
-    }
-    final picked = matching.take(3).toList(growable: false);
-    return DrillSessionPlan(
-      kind: SessionKind.unitPractice,
-      title: pitfall.labelZh,
-      subtitle: '${picked.length} 題常錯專練',
-      items: picked,
-    );
-  }
+  /// Targeted 3-question drill focusing on a recurring pitfall.
+  DrillSessionPlan composePitfallSession(PitfallStat pitfall) =>
+      DailySessionComposer.composePitfallSession(
+        allUnits: _curriculumRepo.units,
+        pitfallTag: pitfall.tag,
+        titleZh: pitfall.labelZh,
+        excludeListening: _settings.quietMode,
+      );
 
   DrillSessionPlan composeMistakeReview() {
     final quiet = _settings.quietMode;
@@ -253,7 +233,16 @@ class TodayViewModel extends ChangeNotifier {
     );
   }
 
-  Future<bool> retrySave() => _progressRepo.retrySave();
+  Future<bool> retrySave() async {
+    final progressOk =
+        !_progressRepo.hasPendingSaveError || await _progressRepo.retrySave();
+    final settingsOk =
+        !(_settingsRepo?.hasPendingSaveError ?? false) ||
+        await _settingsRepo!.retrySave();
+    return progressOk && settingsOk;
+  }
+
+  void dismissCorruptDataWarning() => _progressRepo.dismissCorruptDataWarning();
 
   static (String, String) _greetingForHour(int hour) {
     if (hour >= 5 && hour < 11) {

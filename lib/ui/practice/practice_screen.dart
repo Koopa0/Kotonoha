@@ -117,29 +117,23 @@ class PracticeScreen extends StatelessWidget {
   void _launchPitfall(BuildContext context, PitfallStat pitfall) {
     final curriculum = context.read<CurriculumRepository>();
     final quiet = context.read<SettingsRepository>().settings.quietMode;
-    final matching = <DrillItem>[];
-    for (final unit in curriculum.units) {
-      for (final drill in unit.drills) {
-        if (drill.pitfallTag != pitfall.tag) continue;
-        if (quiet && drill is ListenDrill) continue;
-        matching.add(drill);
-      }
-    }
-    final picked = matching.take(3).toList(growable: false);
-    if (picked.isEmpty) return;
-    HapticFeedback.selectionClick();
-    unawaited(
-      Navigator.of(context).push(
-        DrillScreen.route(
-          DrillSessionPlan(
-            kind: SessionKind.unitPractice,
-            title: pitfall.labelZh,
-            subtitle: '${picked.length} 題常錯診斷',
-            items: picked,
-          ),
-        ),
-      ),
+    final plan = DailySessionComposer.composePitfallSession(
+      allUnits: curriculum.units,
+      pitfallTag: pitfall.tag,
+      titleZh: pitfall.labelZh,
+      excludeListening: quiet,
+      subtitleLabel: '常錯診斷',
     );
+    if (plan.items.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('目前為安靜模式，這組練習只含聽力題。關閉安靜模式即可開始。')),
+        );
+      return;
+    }
+    HapticFeedback.selectionClick();
+    unawaited(Navigator.of(context).push(DrillScreen.route(plan)));
   }
 
   void _launchMistakes(BuildContext context) {
@@ -153,7 +147,14 @@ class PracticeScreen extends StatelessWidget {
         items.add(d);
       }
     }
-    if (items.isEmpty) return;
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('目前為安靜模式，待溫習清單只含聽力題。關閉安靜模式即可開始。')),
+        );
+      return;
+    }
     HapticFeedback.selectionClick();
     unawaited(
       Navigator.of(context).push(
@@ -184,6 +185,9 @@ class PracticeScreen extends StatelessWidget {
       units: curriculum.units,
       progress: progress,
       now: (clock ?? DateTime.now)(),
+      pitfallLabels: curriculum.pitfallLabels,
+      pitfallAliases: curriculum.pitfallAliases,
+      drillExists: (id) => curriculum.drillById(id) != null,
     );
 
     final modeCards = <_PracticeModeSpec>[
@@ -218,13 +222,13 @@ class PracticeScreen extends StatelessWidget {
       ),
       _PracticeModeSpec(
         icon: Icons.build_circle_outlined,
-        title: '台灣人誤用除錯',
+        title: '常見誤用除錯',
         subtitle: '抓出中式直譯或不自然的助詞',
         accent: palette.warningTone,
         onTap: () => _launchKindDrill(
           context,
           kind: DrillKind.errorDebug,
-          title: '台灣人誤用除錯',
+          title: '常見誤用除錯',
           subtitle: '6 題常見語病排查',
         ),
       ),

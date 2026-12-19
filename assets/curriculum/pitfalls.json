@@ -1,0 +1,612 @@
+{
+  "pitfalls": [
+    {
+      "id": "amari_negation",
+      "labelZh": "「あまり」須搭配否定句尾（不太〜）",
+      "legacyAliases": [
+        "amari-negation"
+      ]
+    },
+    {
+      "id": "arimasu_vs_imasu",
+      "labelZh": "存在動詞：有生命用「います」、無生命用「あります」",
+      "legacyAliases": [
+        "arimasu-vs-imasu"
+      ]
+    },
+    {
+      "id": "aru_nai_exception",
+      "labelZh": "「ある」普通否定為特例「ない」（非あらない）",
+      "legacyAliases": [
+        "aru_to_nai"
+      ]
+    },
+    {
+      "id": "aruite_no_de",
+      "labelZh": "「歩いて」本身是動詞形態，不加「で」",
+      "legacyAliases": [
+        "aruite_extra_de"
+      ]
+    },
+    {
+      "id": "casual_q_drop_da",
+      "labelZh": "な形容詞／名詞普通體疑問句省略「だ」"
+    },
+    {
+      "id": "causative_double_o",
+      "labelZh": "他動詞使役避免雙重「を」，被使役者改用「に」",
+      "legacyAliases": [
+        "他動詞使役雙重を"
+      ]
+    },
+    {
+      "id": "choice_question_hai",
+      "labelZh": "選擇疑問句（Aですか、Bですか）不用はい／いいえ回答"
+    },
+    {
+      "id": "concrete_time_missing_ni",
+      "labelZh": "具體時間（鐘點／星期／日期）須加助詞「に」"
+    },
+    {
+      "id": "counter_dai",
+      "labelZh": "機械／車輛／家電量詞用「台（だい）」"
+    },
+    {
+      "id": "counter_hitori_futari",
+      "labelZh": "人數特例讀音：一人（ひとり）・二人（ふたり）"
+    },
+    {
+      "id": "counter_mai",
+      "labelZh": "扁平物品（紙張／郵票／盤子）量詞用「枚（まい）」"
+    },
+    {
+      "id": "deshou_no_da",
+      "labelZh": "名詞／な形容詞接「でしょう」須省略「だ」",
+      "legacyAliases": [
+        "でしょう前誤加だ"
+      ]
+    },
+    {
+      "id": "dochira_vs_dore",
+      "labelZh": "兩者比較用「どちら」（三者以上才用「どれ」）"
+    },
+    {
+      "id": "doko_vs_dochira",
+      "labelZh": "禮貌詢問國家／公司／方向用「どちら」，不用「どこ」"
+    },
+    {
+      "id": "dokomo_negation",
+      "labelZh": "「どこも」全面否定須搭配否定結尾（行きません）"
+    },
+    {
+      "id": "duration_no_ni",
+      "labelZh": "持續時間長度（〜分間／〜日間）後不加「に」"
+    },
+    {
+      "id": "frequency_ni",
+      "labelZh": "頻率範圍「期間＋に＋次數」（一週間に二回）"
+    },
+    {
+      "id": "hitori_de",
+      "labelZh": "「一人で」固定用「で」，不用「と」",
+      "legacyAliases": [
+        "hitoride_vs_to"
+      ]
+    },
+    {
+      "id": "hoshii_ga",
+      "labelZh": "願望「ほしい」對象助詞用「が」，不用「を」"
+    },
+    {
+      "id": "hoshii_vs_tai",
+      "labelZh": "想要名詞用「がほしい」；想做動作用「Vます＋たい」"
+    },
+    {
+      "id": "i_adj_no_da",
+      "labelZh": "い形容詞普通形絕不加「だ」",
+      "legacyAliases": [
+        "iadj_no_da"
+      ]
+    },
+    {
+      "id": "iadj_ku_naru",
+      "labelZh": "い形容詞接「なる」改「く＋なる」（非に＋なる）"
+    },
+    {
+      "id": "iadj_kute",
+      "labelZh": "い形容詞て形連接去「い」改「くて」（非で）"
+    },
+    {
+      "id": "iadj_past_deshita",
+      "labelZh": "い形容詞過去式用「かった（です）」（非いでした）"
+    },
+    {
+      "id": "iadj_temo_not_demo",
+      "labelZh": "い形容詞讓步逆接用「くても」（不可誤用「でも」）",
+      "legacyAliases": [
+        "い形容詞誤用でも"
+      ]
+    },
+    {
+      "id": "ii_yoku_stem",
+      "labelZh": "「いい」除現在肯定外一律改用語幹「よ」（よくない／よかった）",
+      "legacyAliases": [
+        "ii-negation-yokunai",
+        "ii_conjugation"
+      ]
+    },
+    {
+      "id": "ii_yokute",
+      "labelZh": "「いい」て形連接為特例「よくて」（非いくて）"
+    },
+    {
+      "id": "ii_yosasou",
+      "labelZh": "樣態例外：「いい／ない」須補「さ」（よさそう／なさそう）",
+      "legacyAliases": [
+        "いい接樣態漏さ"
+      ]
+    },
+    {
+      "id": "iku_te_exception",
+      "labelZh": "「行く」て形特例：行って（非 行いて）"
+    },
+    {
+      "id": "invite_reply_mashou",
+      "labelZh": "欣然答應「〜ませんか」邀約時回答「〜ましょう」",
+      "legacyAliases": [
+        "invite-reply-mashou"
+      ]
+    },
+    {
+      "id": "itsu_extra_ni",
+      "labelZh": "時間疑問詞「いつ」後不加「に」"
+    },
+    {
+      "id": "keigo_direction",
+      "labelZh": "尊敬語抬高對方、謙讓語放低自己，不可混淆",
+      "legacyAliases": [
+        "尊謙方向混淆"
+      ]
+    },
+    {
+      "id": "kekkon_teimasu",
+      "labelZh": "已婚狀態須用「結婚しています」（非しました）"
+    },
+    {
+      "id": "kore_vs_koko",
+      "labelZh": "事物指示詞（これ）與場所指示詞（ここ）不可混用"
+    },
+    {
+      "id": "kore_vs_kono",
+      "labelZh": "「これ」獨立代名詞 vs 「この＋名詞」不可混用"
+    },
+    {
+      "id": "kosoado_perspective",
+      "labelZh": "對話中「こ／そ」指示詞須隨聽說者視點互換"
+    },
+    {
+      "id": "koto_ga_dekimasu",
+      "labelZh": "能力「V辭書形＋ことができます」助詞固定用「が」"
+    },
+    {
+      "id": "kureru_vs_ageru",
+      "labelZh": "給予對象為我／我方時須用「くれる」，不用「あげる」",
+      "legacyAliases": [
+        "給我誤用あげる"
+      ]
+    },
+    {
+      "id": "kureru_vs_morau_perspective",
+      "labelZh": "「てくれる」（施惠者主語）vs「てもらう」（受惠者主語）視點",
+      "legacyAliases": [
+        "てくれる與てもらう視點混亂"
+      ]
+    },
+    {
+      "id": "kuru_dict_reading",
+      "labelZh": "「来る」辭書形讀作「くる」（區隔き／こ）"
+    },
+    {
+      "id": "kuru_nai_reading",
+      "labelZh": "「来る」ない形讀作「こない」（非 きない）",
+      "legacyAliases": [
+        "kuru_konai"
+      ]
+    },
+    {
+      "id": "language_de_vs_ni",
+      "labelZh": "使用語言／工具手段用「で」，不用「に」",
+      "legacyAliases": [
+        "language-de-vs-ni"
+      ]
+    },
+    {
+      "id": "mada_teimasen",
+      "labelZh": "「まだ」表尚未完成須配「ていません」（非過去否定）",
+      "legacyAliases": [
+        "mada-past-negative"
+      ]
+    },
+    {
+      "id": "made_vs_madeni",
+      "labelZh": "持續到某時用「まで」；截止期限前完成用「までに」"
+    },
+    {
+      "id": "maeni_dict_form",
+      "labelZh": "「〜まえに」前動詞一律用辭書形（不受後句過去時態影響）"
+    },
+    {
+      "id": "missing_topic_wa",
+      "labelZh": "獨立代名詞「これ／それ／あれ」作主題時不可省略助詞「は」"
+    },
+    {
+      "id": "modifier_clause_ga",
+      "labelZh": "名詞修飾子句內主語用「が」，不可用「は」",
+      "legacyAliases": [
+        "修飾從句誤用は"
+      ]
+    },
+    {
+      "id": "modifier_clause_plain",
+      "labelZh": "修飾名詞的動詞須用普通形（不可用ます形）",
+      "legacyAliases": [
+        "修飾從句誤用ます形"
+      ]
+    },
+    {
+      "id": "morau_direction_inversion",
+      "labelZh": "從他人「收到」用「もらう」（方向錯誤易誤用あげる）",
+      "legacyAliases": [
+        "morau-direction-inversion"
+      ]
+    },
+    {
+      "id": "na_adj_modifier_no",
+      "labelZh": "な形容詞修飾名詞加「な」，不可誤加「の」",
+      "legacyAliases": [
+        "na-adj-modifier-no"
+      ]
+    },
+    {
+      "id": "na_adj_negation",
+      "labelZh": "な形容詞否定用「じゃありません」，不用「くない」",
+      "legacyAliases": [
+        "na-adj-i-negation"
+      ]
+    },
+    {
+      "id": "naadj_de",
+      "labelZh": "な形容詞て形連接用「で」（非くて）"
+    },
+    {
+      "id": "nai_u_to_wa",
+      "labelZh": "五段「う」結尾ない形變「わ」（買わない）"
+    },
+    {
+      "id": "nakutemoii_vs_tewaikemasen",
+      "labelZh": "「不必做（なくてもいい）」vs「禁止做（てはいけない）」"
+    },
+    {
+      "id": "nara_vs_tara",
+      "labelZh": "出發前／計畫建議用「なら」；完成後假定用「たら」",
+      "legacyAliases": [
+        "なら與たら時序辨析"
+      ]
+    },
+    {
+      "id": "node_missing_na",
+      "labelZh": "名詞／な形容詞接「ので」須補「な」（なので）",
+      "legacyAliases": [
+        "な形名詞接ので漏な"
+      ]
+    },
+    {
+      "id": "noni_missing_na",
+      "labelZh": "名詞／な形容詞接「のに」須補「な」（なのに）",
+      "legacyAliases": [
+        "名詞接のに漏な"
+      ]
+    },
+    {
+      "id": "noun_negation",
+      "labelZh": "名詞現在否定用「じゃありません／ではありません」"
+    },
+    {
+      "id": "number_sound_change",
+      "labelZh": "百位數促音／濁音音變（三百・六百・八百）"
+    },
+    {
+      "id": "passive_ni_agent",
+      "labelZh": "受身句動作來源用「に」（不用「を」）",
+      "legacyAliases": [
+        "受身動作主誤用を"
+      ]
+    },
+    {
+      "id": "past_negation_tense",
+      "labelZh": "過去時間須搭配過去時態（ませんでした）"
+    },
+    {
+      "id": "period_maeni_no_no",
+      "labelZh": "「時間量＋まえに」（三年前）中間不加「の」"
+    },
+    {
+      "id": "place_de_vs_ni",
+      "labelZh": "動作發生場所用「で」，不用「に」",
+      "legacyAliases": [
+        "place-de-vs-ni"
+      ]
+    },
+    {
+      "id": "place_ni_vs_de",
+      "labelZh": "存在場所（います／あります）用「に」，不用「で」",
+      "legacyAliases": [
+        "place-ni-vs-de"
+      ]
+    },
+    {
+      "id": "position_missing_no",
+      "labelZh": "「名詞＋の＋方位詞」不可省略「の」",
+      "legacyAliases": [
+        "position-missing-no"
+      ]
+    },
+    {
+      "id": "potential_object_ga",
+      "labelZh": "可能形對象助詞標準用「が」（不用「を」）",
+      "legacyAliases": [
+        "可能形對象助詞が"
+      ]
+    },
+    {
+      "id": "potential_ra_nuki",
+      "labelZh": "一段動詞正式可能形不可省略「ら」（食べられる）",
+      "legacyAliases": [
+        "可能形ら抜き言葉"
+      ]
+    },
+    {
+      "id": "price_question_ikura",
+      "labelZh": "詢問價格用「いくら」，不用「なん」／「いくつ」"
+    },
+    {
+      "id": "prohibitive_not_nai",
+      "labelZh": "禁止形為「辭書形＋な」（非ない形＋な）",
+      "legacyAliases": [
+        "禁止形誤接ない形"
+      ]
+    },
+    {
+      "id": "purpose_ni",
+      "labelZh": "移動目的助詞用「に」（公園へ散歩に行きます）"
+    },
+    {
+      "id": "purpose_verb_form",
+      "labelZh": "移動目的動詞接續用ます形語幹（去ます）＋に"
+    },
+    {
+      "id": "quantifier_no_no",
+      "labelZh": "數量詞放受詞助詞後直接修飾動詞，不加「の」"
+    },
+    {
+      "id": "relative_time_no_ni",
+      "labelZh": "相對時間（今日／明日／毎日）不加「に」",
+      "legacyAliases": [
+        "relative_time_ni"
+      ]
+    },
+    {
+      "id": "self_san",
+      "labelZh": "自我介紹不可對自己加「さん」",
+      "legacyAliases": [
+        "self_san_honorific"
+      ]
+    },
+    {
+      "id": "shitteimasen_bug",
+      "labelZh": "「知道」的否定為「知りません」（非知っていません）"
+    },
+    {
+      "id": "shumi_koto_desu",
+      "labelZh": "「趣味は＋V辭書形＋ことです」不可漏掉「こと」名詞化"
+    },
+    {
+      "id": "sonkeigo_self_misuse",
+      "labelZh": "尊敬語絕不可用於自己或己方",
+      "legacyAliases": [
+        "對自己誤用尊敬語"
+      ]
+    },
+    {
+      "id": "souda_appearance_vs_hearsay",
+      "labelZh": "樣態「Vます語幹＋そうだ」vs 傳聞「普通形＋そうだ」",
+      "legacyAliases": [
+        "樣態傳聞混用"
+      ]
+    },
+    {
+      "id": "souda_iadj_drop_i",
+      "labelZh": "い形容詞接樣態「そうだ」須去「い」（保留「い」會變傳聞）",
+      "legacyAliases": [
+        "樣態い形容詞未去い"
+      ]
+    },
+    {
+      "id": "suki_ga",
+      "labelZh": "好惡（好き・嫌い）對象用「が」，不用「を」",
+      "legacyAliases": [
+        "suki-wo-vs-ga"
+      ]
+    },
+    {
+      "id": "sumu_ni",
+      "labelZh": "居住動詞「住んでいます」地點固定用助詞「に」"
+    },
+    {
+      "id": "superlative_de",
+      "labelZh": "最高級範圍助詞用「で」（一年で・日本料理で）"
+    },
+    {
+      "id": "ta_form_voicing",
+      "labelZh": "た形撥音便／濁イ音便須濁化（んだ／いだ）"
+    },
+    {
+      "id": "ta_koto_ga_aru",
+      "labelZh": "經驗表現固定用た形「Vた＋ことがあります」"
+    },
+    {
+      "id": "tai_negative",
+      "labelZh": "「〜たい」否定比照い形容詞用「〜たくない」（非たいじゃない）"
+    },
+    {
+      "id": "tame_vs_you",
+      "labelZh": "意志動作目的用「ために」；可能／無意志／否定用「ように」",
+      "legacyAliases": [
+        "ために與ように混用"
+      ]
+    },
+    {
+      "id": "tara_noun_na_dattara",
+      "labelZh": "名詞／な形容詞たら形須用「だったら」（非直接加たら）",
+      "legacyAliases": [
+        "名詞な形漏だった"
+      ]
+    },
+    {
+      "id": "tari_dari_voicing",
+      "labelZh": "「〜たり」與た形同音便規則（飲んで→飲んだり）"
+    },
+    {
+      "id": "tari_shimasu",
+      "labelZh": "列舉動作句尾須以「〜たり、〜たりします」結尾"
+    },
+    {
+      "id": "te_ageru_elder_rude",
+      "labelZh": "對長輩／師長使用「てあげる」失禮，改用謙讓語或單純陳述",
+      "legacyAliases": [
+        "對長輩誤用てあげる"
+      ]
+    },
+    {
+      "id": "te_bin_nde",
+      "labelZh": "五段「む・ぶ・ぬ」結尾て形撥音便 → んで"
+    },
+    {
+      "id": "te_gi_ide",
+      "labelZh": "五段「ぐ」結尾て形濁イ音便 → いで"
+    },
+    {
+      "id": "te_i_onbin",
+      "labelZh": "五段「く」結尾て形清音イ音便 → いて"
+    },
+    {
+      "id": "te_ichiri_tte",
+      "labelZh": "五段「う・つ・る」結尾て形促音便 → って"
+    },
+    {
+      "id": "teimasu_progressive",
+      "labelZh": "正在進行的動作須用「〜ています」"
+    },
+    {
+      "id": "tekara_vs_takara",
+      "labelZh": "先後順序「〜てから」vs 原因理由「〜たから」"
+    },
+    {
+      "id": "time_sound_change",
+      "labelZh": "鐘點／分鐘音變（四時・七時・九時・一分等）"
+    },
+    {
+      "id": "to_no_volition",
+      "labelZh": "條件「と」後不可接意志、命令或「てください」",
+      "legacyAliases": [
+        "と後句誤接請求意志"
+      ]
+    },
+    {
+      "id": "to_omou_plain_form",
+      "labelZh": "「と思います」前須用普通形，不可用ます／です",
+      "legacyAliases": [
+        "と思います前誤用ます形"
+      ]
+    },
+    {
+      "id": "to_quote_noun_na_da",
+      "labelZh": "名詞／な形容詞現在肯定接「と」須加「だ」",
+      "legacyAliases": [
+        "名詞な形漏加だ"
+      ]
+    },
+    {
+      "id": "toki_missing_na",
+      "labelZh": "な形容詞修飾「とき」須加「な」（暇なとき）",
+      "legacyAliases": [
+        "な形容詞接とき漏な"
+      ]
+    },
+    {
+      "id": "toki_tense_contrast",
+      "labelZh": "「V辭書形＋とき」（動作前）vs「Vた＋とき」（動作後）",
+      "legacyAliases": [
+        "とき辭書形與た形視角差"
+      ]
+    },
+    {
+      "id": "transitive_wo_vs_ga",
+      "labelZh": "他動詞直接受詞用「を」，不用「が」",
+      "legacyAliases": [
+        "transitive-wo-vs-ga"
+      ]
+    },
+    {
+      "id": "transitivity_pair",
+      "labelZh": "自動詞（狀態變化）與他動詞（人為動作）混用",
+      "legacyAliases": [
+        "自他動詞混用"
+      ]
+    },
+    {
+      "id": "transitivity_teiru_tearu",
+      "labelZh": "自動詞「ている」vs 他動詞「てある」狀態區分",
+      "legacyAliases": [
+        "自他動詞ている混用"
+      ]
+    },
+    {
+      "id": "verb_modifier_no_no",
+      "labelZh": "動詞普通形直接修飾名詞，不可受中文影響加「の」",
+      "legacyAliases": [
+        "動詞修飾誤加の"
+      ]
+    },
+    {
+      "id": "verb_nakatta",
+      "labelZh": "動詞過去否定普通體：ない去い加かった（非ないだった）"
+    },
+    {
+      "id": "wa_ga_double_subject",
+      "labelZh": "「AはBが〜」局部屬性主語用「が」（象は鼻が長い）"
+    },
+    {
+      "id": "wa_mo_overlap",
+      "labelZh": "助詞「も」覆蓋「は」，不可疊用「はも」"
+    },
+    {
+      "id": "wakaru_ga",
+      "labelZh": "能力／理解（分かる・上手）對象用「が」，不用「を」",
+      "legacyAliases": [
+        "wakaru-wo-vs-ga"
+      ]
+    },
+    {
+      "id": "yori_word_order",
+      "labelZh": "比較句語序：AはBより＋形容詞（避免中文直譯）"
+    },
+    {
+      "id": "zenzen_negation",
+      "labelZh": "「全然」須搭配否定句尾（完全不〜）",
+      "legacyAliases": [
+        "zenzen-negation"
+      ]
+    }
+  ]
+}
