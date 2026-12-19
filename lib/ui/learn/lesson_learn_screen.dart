@@ -434,6 +434,8 @@ class _LessonLearnScreenState extends State<LessonLearnScreen> {
                           button: true,
                           label:
                               '開啟本課卡片目錄，目前第 ${safeIndex + 1} 張，共 ${pages.length} 張',
+                          onTap: () =>
+                              _showCardDirectory(pageTitles, safeIndex),
                           excludeSemantics: true,
                           child: InkWell(
                             onTap: () =>

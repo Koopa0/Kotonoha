@@ -317,6 +317,7 @@ class _RubyToken extends StatelessWidget {
       button: true,
       label: span.surface,
       hint: '點兩下顯示振假名',
+      onTap: onTap,
       excludeSemantics: true,
       child: Material(
         type: MaterialType.transparency,

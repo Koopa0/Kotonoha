@@ -163,6 +163,10 @@ class _LessonGrammarPageState extends State<LessonGrammarPage> {
             button: true,
             expanded: _notesExpanded,
             label: _notesExpanded ? '收合語感解說與更多例句' : '展開語感解說與更多例句',
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _notesExpanded = !_notesExpanded);
+            },
             excludeSemantics: true,
             child: InkWell(
               onTap: () {

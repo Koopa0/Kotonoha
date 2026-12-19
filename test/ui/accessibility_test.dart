@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Koopa
 // SPDX-License-Identifier: MIT
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kotonoha/data/repositories/curriculum_repository.dart';
@@ -9,6 +10,7 @@ import 'package:kotonoha/data/repositories/study_progress_repository.dart';
 import 'package:kotonoha/data/services/asset_curriculum_loader.dart';
 import 'package:kotonoha/data/services/external_link_service.dart';
 import 'package:kotonoha/data/services/speech_service.dart';
+import 'package:kotonoha/domain/models/app_settings.dart';
 import 'package:kotonoha/domain/models/curriculum.dart';
 import 'package:kotonoha/domain/models/drill_item.dart';
 import 'package:kotonoha/domain/models/drill_session.dart';
@@ -19,6 +21,7 @@ import 'package:kotonoha/ui/practice/time_date_lab_screen.dart';
 import 'package:kotonoha/ui/search/command_palette_dialog.dart';
 import 'package:kotonoha/ui/theme/kotonoha_theme.dart';
 import 'package:kotonoha/ui/widgets/furigana_text.dart';
+import 'package:kotonoha/ui/widgets/speak_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -280,4 +283,65 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Semantics replacement buttons preserve tap action', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var played = false;
+    var toggled = false;
+    await tester.pumpWidget(
+      await _wrapApp(
+        Column(
+          children: [
+            SpeakPillButton(
+              onPlay: () => played = true,
+              speed: SpeechSpeed.normal,
+              onToggleSpeed: () => toggled = true,
+            ),
+            const FuriganaText(
+              '私[わたし]は学生[がくせい]です。',
+              visibility: FuriganaVisibility.tapToReveal,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final playFinder = find.semantics.byLabel('聽發音');
+    final speedFinder = find.semantics.byLabel('目前常速，切換慢速');
+    final kanjiFinder = find.semantics.byLabel('私');
+
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('聽發音'))
+          .getSemanticsData()
+          .hasAction(SemanticsAction.tap),
+      isTrue,
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('目前常速，切換慢速'))
+          .getSemanticsData()
+          .hasAction(SemanticsAction.tap),
+      isTrue,
+    );
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('私'))
+          .getSemanticsData()
+          .hasAction(SemanticsAction.tap),
+      isTrue,
+    );
+
+    tester.semantics.performAction(playFinder, SemanticsAction.tap);
+    tester.semantics.performAction(speedFinder, SemanticsAction.tap);
+    tester.semantics.performAction(kanjiFinder, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+
+    expect(played, isTrue);
+    expect(toggled, isTrue);
+    expect(tester.getSemantics(find.bySemanticsLabel('私（わたし）')), isNotNull);
+    handle.dispose();
+  });
 }
